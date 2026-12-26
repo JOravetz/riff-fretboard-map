@@ -226,7 +226,7 @@ Guidelines for extending the app or building something similar.
 - One Guitar Pro 8 file with six parts and 192 bars: every fretted note's pitch equals its string tuning plus fret, and the computed length matches the published length of the song.
 - Playback speed, looping, section changes, stepping, tapping the tab and the four listening modes, in desktop Chromium at phone size.
 - Recording sync held within about 11 ms in a test with a synthetic recording.
-- The app runs in Safari on iPhone, including file opening and playback.
+- The app has been run on an iPhone, including file opening and playback.
 
 **Limits**
 
