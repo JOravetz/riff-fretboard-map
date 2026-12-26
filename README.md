@@ -4,6 +4,8 @@ Riff fretboard map is a single-page web app that plays a guitar tab file and sho
 
 The app runs entirely in your browser. The tab file that you open stays on your device.
 
+To use the app without installing anything, go to [joravetz.github.io/riff-fretboard-map](https://joravetz.github.io/riff-fretboard-map/).
+
 ![The app playing its built-in sample riff, with a finger number on the active note](docs/screenshot.png)
 
 ## Contents
