@@ -1,263 +1,308 @@
 # Riff fretboard map
 
-A single-page web app that plays a guitar tab file and shows it on a fretboard. Each note lights up as it plays, colored by its place in the scale and labeled with a suggested fretting finger. The app also shows where the hand sits on the neck, how a repeated riff lines up against the bar lines and drums, and which notes and positions a section uses most.
+Riff fretboard map is a single-page web app that plays a guitar tab file and shows it on a fretboard. Each note lights up as it plays, colored by its place in the scale and labeled with a suggested fretting finger. The app also shows where your hand sits on the neck, how a repeated riff lines up with the bar lines and drums, and which notes and positions a section uses most.
 
-Everything runs in the browser. The tab file you open stays on your device and is not uploaded.
+The app runs entirely in your browser. The tab file that you open stays on your device.
 
-![The app showing its built-in sample riff](docs/screenshot.png)
+![The app playing its built-in sample riff, with a finger number on the active note](docs/screenshot.png)
 
 ## Contents
 
 - [Features](#features)
-- [Quick start](#quick-start)
-- [Getting a tab file](#getting-a-tab-file)
-- [Comparing with Soundslice](#comparing-with-soundslice)
-- [Using the app](#using-the-app)
-- [How it works](#how-it-works)
-- [The fingering model](#the-fingering-model)
+- [Quickstart](#quickstart)
+- [Get a tab file](#get-a-tab-file)
+- [Use the app](#use-the-app)
+- [Compare with Soundslice](#compare-with-soundslice)
+- [How the app works](#how-the-app-works)
+- [Fingering model](#fingering-model)
 - [Best practices](#best-practices)
-- [Testing and known limits](#testing-and-known-limits)
+- [Testing and known limitations](#testing-and-known-limitations)
 - [Project layout](#project-layout)
 - [Credits and licenses](#credits-and-licenses)
 
 ## Features
 
-| Feature | What it does |
+The following table lists what the app shows and does:
+
+| Feature | Description |
 | --- | --- |
-| Fretboard | Lights up each note as it plays. Faint dots show every position the section uses, larger where a position is used more. |
-| Suggested fingering | Puts a finger number on every note (1 index, 2 middle, 3 ring, 4 little, 0 open), chosen for least effort across the whole part. |
-| Hand position | A dashed box marks the four frets under the hand and moves at each position shift. |
-| Scale colors | Colors each note by its distance from a root note you can change (root, third, flat five, fifth, seventh, other). |
-| Tab strip | Shows the tab with a moving cursor. Tap a note to jump to it. |
-| Beat grid | Shows the part above the cymbal, snare and kick hits, with bar lines, and marks each start of the strongest repeated phrase. |
-| Playback | Full band, one part with drums, one part alone, or silent. Speeds of 25%, 50%, 75% and 100%. Whole song or one section, with optional looping. |
-| Your own recording | Plays an audio file you own and makes the fretboard follow it, after you match one or two notes by ear. |
-| Statistics | Counts position shifts and lists the most-used hand positions and notes for the section. |
+| Fretboard | Lights up each note as it plays. Faint dots mark every position that the section uses. A larger dot means that the position is used more often. |
+| Suggested fingering | Labels every note with a finger: 1 index, 2 middle, 3 ring, 4 little, and 0 for an open string. The app chooses fingers for the least effort across the whole part. |
+| Hand position | Outlines the four frets under your hand with a dashed box. The box moves at each position shift. |
+| Scale colors | Colors each note by its distance from a root note that you can change. |
+| Tab strip | Shows the tab with a moving cursor. To jump to a note, select it. |
+| Beat grid | Shows the part together with the cymbal, snare, and kick hits and the bar lines. Marks each start of the most repeated phrase. |
+| Playback | Plays the full band, one part with drums, one part alone, or no sound, at 25%, 50%, 75%, or 100% speed. Plays the whole song or one section, with optional looping. |
+| Recording sync | Plays an audio file that you own and moves the fretboard in time with it. |
+| Statistics | Counts position shifts and lists the most used hand positions and notes in the section. |
 
-## Quick start
+## Quickstart
 
-The app is static files, with no build step. It must be served by a web server. Opened directly from a folder (`file://`), the browser blocks the sound bank and the audio engine.
+The app consists of static files and has no build step. You must serve the files from a web server. If you open `index.html` directly from a folder, the browser blocks the sound bank and the audio engine.
 
-### Run it on your computer
+### Run the app on your computer
 
-```bash
-git clone https://github.com/<your-account>/riff-fretboard-map.git
-cd riff-fretboard-map
-python3 -m http.server 8000
-```
+To serve the app from your computer, do the following:
 
-Then open `http://localhost:8000` in a browser.
+1. Clone the repository and start a web server:
 
-### Host it with GitHub Pages
+   ```bash
+   git clone https://github.com/YOUR_ACCOUNT/riff-fretboard-map.git
+   cd riff-fretboard-map
+   python3 -m http.server 8000
+   ```
 
-1. In the repository, open **Settings**, then **Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Choose the `main` branch and the `/ (root)` folder, then save.
-4. Open the address GitHub shows after a minute or two.
+   Replace `YOUR_ACCOUNT` with the GitHub account that owns the repository.
 
-GitHub Pages sites are public even when the repository is private, unless your plan supports private Pages. The repository holds no tab files or recordings, so nothing copyrighted is published.
+2. In a browser, go to `http://localhost:8000`.
 
-## Getting a tab file
+### Host the app with GitHub Pages
 
-The app does not include any songs and does not download tabs. You supply the file.
+To publish the app at a web address, do the following:
 
-- **Supported:** Guitar Pro 7 and 8 (`.gp`) is tested. Older Guitar Pro files (`.gp3`, `.gp4`, `.gp5`, `.gpx`) and MusicXML go through the same reader but have not been tested here.
-- **Preferred format:** Guitar Pro. It stores the string and fret of every note, so nothing has to be guessed. MIDI stores only pitch and timing.
-- **Where to get one:** export it from a tab editor you use (Guitar Pro, TuxGuitar, MuseScore), or use a tab site's own download button under that site's terms.
-- **Check accuracy:** user-made tabs vary. Check a few bars by ear before relying on the analysis.
+1. In the repository on GitHub, go to **Settings** > **Pages**.
+2. Under **Build and deployment**, select **Deploy from a branch**.
+3. Select the `main` branch and the `/ (root)` folder, and then select **Save**.
+4. After about two minutes, go to the address that GitHub shows on the same page.
 
-### Example: downloading a Guitar Pro file from a tab site
+A GitHub Pages site is public even if the repository is private, unless your GitHub plan supports private sites. The repository contains no tab files or recordings.
 
-Most large tab sites follow the same pattern. The steps below use [Ultimate Guitar](https://www.ultimate-guitar.com) as the example and were verified with a free account in December 2026. Sites change, so treat button names as a guide.
+## Get a tab file
 
-1. Search the site for the song and artist.
-2. Choose a version whose type is **Guitar Pro**. Skip versions marked **Official** or **Pro**, which usually belong to a paid plan. Prefer the version with the most ratings.
-3. Log in. A free account was enough.
-4. Close any paid-plan offer without choosing a plan.
-5. Scroll to the bottom of the tablature. The download button is there. On Ultimate Guitar it is **Download (gp)**, just above **Rating**.
-6. If you cannot find the button, switch to the desktop version of the page and look in the same place.
-7. Open the downloaded file in this app with **Open a tab file**.
+The app doesn't include songs and doesn't download tabs. You supply the file.
 
-Device notes:
+The app reads the following formats:
 
-| Device | Desktop version of the page, if needed | Where the file goes |
+- **Guitar Pro 7 and 8 (`.gp`)**: tested.
+- **Guitar Pro 3 through 6 (`.gp3`, `.gp4`, `.gp5`, `.gpx`) and MusicXML**: read by the same library, but not tested with this app.
+
+Use a Guitar Pro file when you can. A Guitar Pro file stores the string and fret of every note. A MIDI file stores only pitch and timing, so the app would have to guess the positions.
+
+You can export a Guitar Pro file from a tab editor such as Guitar Pro, TuxGuitar, or MuseScore, or you can download one from a tab site.
+
+### Download a Guitar Pro file from a tab site
+
+Most large tab sites follow the same pattern. This procedure uses [Ultimate Guitar](https://www.ultimate-guitar.com) as the example. The procedure was verified with a free account in December 2026.
+
+To download a file, do the following:
+
+1. On the tab site, search for the song and the artist.
+2. In the results, select a version whose type is **Guitar Pro**. Don't select versions marked **Official** or **Pro**, because these usually require a paid plan. If there are several versions, select the one with the most ratings.
+3. Log in to your account.
+4. If the site shows an offer for a paid plan, close the offer.
+5. At the end of the tablature, select the download button. On Ultimate Guitar, the button is **Download (gp)**, and it precedes the **Rating** section.
+6. Optional: If the page doesn't show a download button, switch to the desktop version of the page, and then repeat the previous step.
+
+The following table shows how to switch to the desktop version of a page and where the browser saves the file:
+
+| Device | Switch to the desktop version | Location of the downloaded file |
 | --- | --- | --- |
-| Computer | Already shown | The browser's **Downloads** folder |
-| iPhone or iPad (Safari) | Tap the icon at the left end of the address bar, then **Request Desktop Website** | The **Files** app, under **Downloads** |
-| Android (Chrome) | Open the browser menu and turn on **Desktop site** | The **Downloads** folder, or the **Files** app |
+| Computer | Not needed | The **Downloads** folder |
+| iPhone or iPad with Safari | At the left end of the address bar, tap the page menu, and then tap **Request Desktop Website** | The **Files** app, in **Downloads** |
+| Android device with Chrome | In the browser menu, turn on **Desktop site** | The **Downloads** folder or the **Files** app |
 
-If the link opens the site's own app instead of the browser, paste the address into the browser, or use a computer.
+If the link opens the tab site's own app, paste the address into your browser instead.
 
-Do this by hand with the site's own button and under the site's terms. Do not automate it or copy the tab off the page.
+Download the file yourself with the site's download button, and follow the site's terms. Don't automate the download, and don't copy the tab from the page.
+
+Tabs written by users vary in accuracy. Before you rely on the analysis, listen to a few bars and compare them with the song.
 
 Keep tab files and recordings out of the repository. The `.gitignore` file excludes the common file types.
 
-## Comparing with Soundslice
+## Use the app
 
-[Soundslice](https://www.soundslice.com) is a commercial tab player with its own fretboard view. Opening the same file there gives you a reference. If both players sound wrong, the tab file is at fault. If only this app sounds wrong, the fault is in this app.
+To play a tab file, do the following:
 
-These steps were verified with a free account in December 2026. Menus may change.
+1. Select **Open a tab file**, and then choose your file. The browser stores the file so that the app can reopen it on your next visit.
+2. Wait until the playback button reads **Play**. The first visit downloads a sound bank of about 14 MB.
+3. In the **Part** list, select the instrument that you want to study.
+4. Select **Play**. The app plays the whole song from the first bar.
 
-1. Create a free account at soundslice.com.
-2. Import the same Guitar Pro file. Upload the Guitar Pro file itself, not a MusicXML export.
-3. The file opens in the editor. Switch to the player:
-   - On a phone, tap **•••** at the top left, then **Hide editor**.
-   - On a larger screen, look for a **Viewing / Editing** switch at the top of the page.
-4. Open the player settings with the slider icon at the bottom right, and turn on **Fretboard**. On a larger screen the fretboard button may sit in the control bar itself.
-5. In the settings, under **Instruments**, show only the part you are studying.
-6. Press **Play**.
+The following table describes the other controls:
 
-If something looks wrong:
-
-- **A gray fretboard with no notes on it** is the editor's note-entry tool, not the playback fretboard. Tap **Touch Input** to hide it, then switch to the player.
-- **The fretboard stays empty at the start** when the chosen part rests or plays only muted notes in the opening bars. Move further into the song.
-- **No sound on a phone:** on an iPhone, turn off Silent mode. On any phone, turn up the media volume and check that sound is not going to a Bluetooth device.
-
-To hear the real recording in Soundslice, attach a YouTube video of the song and tap along on the downbeats to sync it. As of December 2026 the free plan included Guitar Pro import and YouTube sync, while MP3 upload and automatic syncing were paid. Check the [plans page](https://www.soundslice.com/plans/) for current terms.
-
-**What to compare**
-
-| Check | What a difference means |
+| Control | Description |
 | --- | --- |
-| Notes and frets shown | The two readers disagree about the file. Report the bar number. |
-| Timing and tempo | A tempo change or repeat is being handled differently. |
-| Sound of each part | A sound bank or mix problem in this app. Solo the part in both to confirm. |
-| Fretboard positions | Should be identical, since both show the tab's own strings and frets. |
+| **Section** | Limits playback to one section of the song. |
+| **Loop** | Repeats the selected section or the whole song. |
+| **Speed** | Slows playback to 75%, 50%, or 25%. |
+| **Previous note** and **Next note** | Move through the part one note at a time. |
+| **Hear** | Selects what you hear: the full band, the part with drums, the part alone, no sound, or your recording. |
+| **Colors measured from** | Sets the root note for the colors. The app estimates the root from the notes. |
+| **Number on each note** | Shows either the finger to use or the scale degree. |
+| Beat grid | To move through the song, drag the grid sideways. |
 
-What this app adds beyond that reference: suggested fingering, the hand-position box, scale colors, the beat grid with riff starts, and position statistics.
+### Play a real recording
 
-## Using the app
+Playback uses sampled instruments, so it's a practice track and doesn't sound like the original record. To hear the original, use an audio file that you own.
 
-1. Tap **Open a tab file** and choose your file. The browser remembers it for next time.
-2. Wait for the Play button to finish loading sounds. The sound bank is about 14 MB.
-3. Choose a **Part** and press **Play**. The app opens on the whole song with looping off.
-4. To practice one part, choose it under **Section** and turn **Loop** on. Lower **Speed** as needed.
-5. Use **Previous note** and **Next note** to step through slowly.
+To make the fretboard follow a recording, do the following:
 
-Other controls:
+1. Under **Play the real recording**, select **Choose an audio file**, and then choose the file.
+2. To move the fretboard to a note that you can recognize in the recording, such as the first note of a riff, select **Next note** until the fretboard shows that note.
+3. Start the recording in the audio player. When you hear the note, select **Match this note now**.
+4. Select **Play**. The app plays your recording, and the fretboard follows it.
+5. Optional: If the fretboard and the recording drift apart later in the song, repeat steps 2 and 3 at a later note.
 
-- **Hear:** full band, this part and drums, this part only, no sound, or your own recording.
-- **Colors measured from:** the root note for the colors. The app estimates it from the notes, and you can change it.
-- **Number on each note:** the finger to use, or the scale degree.
-- **Beat grid:** drag it sideways to move through the song.
+### Troubleshoot missing sound
 
-### Playing a real recording
+If you don't hear anything, check the following:
 
-A tab played on sampled instruments is a practice track. It will not sound like the record. To hear the real song:
+- On an iPhone or iPad, turn off Silent mode. Silent mode mutes audio from web pages.
+- On any phone, turn up the media volume, and make sure that the sound isn't going to a Bluetooth device.
+- Make sure that the playback button reads **Play** or **Pause**, which means that the sounds have loaded.
+- Make sure that **Hear** isn't set to **No sound**.
 
-1. Under **Play the real recording**, choose an audio file you own.
-2. Step the fretboard to a note you will recognize, such as the first note of a riff.
-3. Play the recording and tap **Match this note now** when you hear that note.
-4. Press the main **Play** button. Add a second match later in the song if the two drift apart.
+## Compare with Soundslice
 
-### No sound
+[Soundslice](https://www.soundslice.com) is a commercial tab player that has its own fretboard view. When you open the same file in Soundslice, you get a reference for the notes, the timing, and the sound:
 
-- **iPhone or iPad:** turn off Silent mode. Web audio is muted by the Silent switch.
-- **Any phone:** turn up the media volume, and check that sound is not going to a Bluetooth device.
-- **Any device:** wait until the Play button has finished loading sounds, and check that **Hear** is not set to **No sound**.
+- If both players sound wrong, the tab file is at fault.
+- If only this app sounds wrong, the fault is in this app.
 
-## How it works
+This procedure was verified with a free Soundslice account in December 2026.
 
-| Step | What happens |
+To view the file in the Soundslice player, do the following:
+
+1. Create a Soundslice account, and then log in.
+2. Import the Guitar Pro file. Import the file itself, not a MusicXML export of it.
+3. If the file opens in the editor, switch to the player:
+   - On a phone, select the **•••** menu, and then select **Hide editor**.
+   - On a larger screen, set the **Viewing / Editing** switch to **Viewing**.
+4. To show the fretboard, open the player settings, and then turn on **Fretboard**.
+5. In the player settings, under **Instruments**, show only the part that you want to study.
+6. Select **Play**.
+
+If the fretboard doesn't show notes, check the following:
+
+- If the fretboard is gray and you're in the editor, you're looking at the note entry tool. To hide it, select **Touch Input**, and then switch to the player.
+- If the part rests or plays only muted notes at the start of the song, the fretboard stays empty until the first fretted note. Move to a later bar.
+
+To hear the original recording in Soundslice, attach a YouTube video of the song, and then sync it by tapping on the downbeats. As of December 2026, the free plan includes Guitar Pro import and YouTube sync. MP3 upload and automatic syncing require a paid plan. For the latest terms, see the [Soundslice plans page](https://www.soundslice.com/plans/).
+
+The following table lists what to compare and what a difference means:
+
+| Compare | If the two players differ |
 | --- | --- |
-| Read | [alphaTab](https://alphatab.net) reads the tab file and builds a score. |
-| Convert | `fromScore` turns the score into plain note lists per part: time, length, string, fret, pitch, bend, slide and hammer-on flags. |
-| Play | alphaTab's player plays the score through the FluidR3 Mono sound bank. The app reads the player's position and moves the fretboard, beat grid and tab cursor to match. |
-| Mix | The app rebalances the parts. In this sound bank the overdriven guitars measured about 22 dB quieter than the drums, which buried the riff. Guitars are raised and drums and bass lowered (see `applyHear`). |
-| Finger | `fingering` assigns a finger to every fretted note in the part (see below). |
-| Analyze | `motif` finds the strongest repeated phrase and where each repeat starts in the bar. `handsOf` lists hand positions. `guessRoot` estimates the root note. |
-| Draw | Two canvases, the fretboard and the beat grid, are redrawn on every animation frame while playing. |
-| Remember | The last tab file and recording are stored in the browser (IndexedDB). Nothing is sent to a server. |
+| Notes and frets | The two players read the file differently. Note the bar number. |
+| Timing and tempo | The players handle a tempo change or a repeat differently. |
+| Sound of each part | The sound bank or the mix in this app is at fault. To confirm, play the part alone in both players. |
+| Fretboard positions | Positions must match, because both players show the strings and frets from the tab. |
 
-All app code is in `index.html`, written as plain script with no framework or build step.
+## How the app works
 
-## The fingering model
+All of the app's code is in `index.html`, written as plain JavaScript with no framework.
 
-The tab's strings and frets are kept as written. The app only chooses which finger plays each note. It scores every reasonable choice and picks the sequence with the lowest total cost over the whole part, so a choice early in a phrase takes later notes into account.
+The following table describes each stage:
+
+| Stage | Description |
+| --- | --- |
+| Read | The [alphaTab](https://alphatab.net) library reads the tab file and builds a score. |
+| Convert | The `fromScore` function converts the score into a list of notes for each part. Each note has a time, a length, a string, a fret, a pitch, and flags for bends, slides, and hammer-ons. |
+| Play | The alphaTab player plays the score through the FluidR3 Mono sound bank. The app reads the player's position and moves the fretboard, the beat grid, and the tab cursor to match. |
+| Mix | The `applyHear` function balances the parts. In this sound bank, overdriven guitars are about 22 dB quieter than the drums, so the function raises the guitars and lowers the drums and bass. |
+| Finger | The `fingering` function assigns a finger to every fretted note. For details, see [Fingering model](#fingering-model). |
+| Analyze | The `motif` function finds the most repeated phrase and where each repeat starts in the bar. The `handsOf` function lists hand positions. The `guessRoot` function estimates the root note. |
+| Draw | The app redraws the fretboard and the beat grid on every animation frame during playback. |
+| Store | The browser stores the last tab file and recording in IndexedDB. The app doesn't send them to a server. |
+
+## Fingering model
+
+The app keeps the strings and frets from the tab and chooses only the finger for each note. It assigns a cost to every candidate fingering and selects the sequence with the lowest total cost across the whole part. Because the app evaluates the whole sequence, an early choice accounts for the notes that follow.
+
+The following table lists the costs:
 
 | Rule | Cost |
 | --- | --- |
-| Finger used | Index 0, middle 0, ring 0.1, little 0.4 |
-| Stretch outside the four frets under the hand | 1.2 for the index reaching back, 1.6 for the little finger reaching up |
+| Finger | Index 0, middle 0, ring 0.1, little 0.4 |
+| Stretch outside the four frets under the hand | 1.2 when the index finger reaches back, 1.6 when the little finger reaches forward |
 | Bend of a half step or more | Ring 0, middle 0.4, little 1.2, index 1.5 |
-| Position shift | Distance in frets plus 0.8, multiplied by 1 if the notes are under 0.4 s apart, 0.6 if 0.4 to 1 s, and 0.3 if over 1 s |
-| Slide | 0.1 if the same finger plays both notes, 4 extra otherwise |
-| Hammer-on or pull-off | 5 extra if both notes use the same finger, 2 extra if the hand shifts |
-| Barre | 0.3 for the index plus 0.1 per string spanned, 0.5 for other fingers, which may cover at most three neighboring strings |
-| Same finger rolling to a neighboring string at the same fret, in fast passages | 0.3 |
+| Position shift | The distance in frets plus 0.8, multiplied by a factor for the time between the notes: 1 for less than 0.4 seconds, 0.6 for 0.4 to 1 second, and 0.3 for more than 1 second |
+| Slide | 0.1 if one finger plays both notes. Otherwise, the shift cost plus 4. |
+| Hammer-on or pull-off | An added 5 if one finger plays both notes, and an added 2 if the hand shifts |
+| Barre | With the index finger, 0.3 plus 0.1 for each string spanned. With another finger, 0.5, and the barre can cover no more than three adjacent strings. |
+| Roll of one finger to an adjacent string at the same fret, in a fast passage | 0.3 |
 
-Chords are checked for a playable shape: a higher finger never sits on a lower fret, and a barre is rejected if an open string or a lower fret must sound between its strings.
+The app also rejects chord shapes that you can't play:
 
-These numbers are starting values, not measurements from players. Adjust them in `shapes` and `fingering` to suit your hand. For example, raise the little-finger cost to get more three-finger blues fingering.
+- A higher-numbered finger can't fret a lower fret than a lower-numbered finger.
+- A barre can't span a string that must sound open or at a lower fret.
+
+The costs are starting values, not measurements taken from players. To suit your hand, change the values in the `shapes` and `fingering` functions. For example, to get more three-finger blues fingering, raise the cost of the little finger.
 
 ## Best practices
 
-Guidelines for extending the app or building something similar.
+Follow these guidelines when you extend the app or build a similar one.
 
-**Sound**
+### Sound
 
-- Use a proven playback engine and a recorded sound bank. Hand-written tone generators and small sample sets can produce correct pitches and timing and still not sound like a band.
-- Measure the mix. Do not assume a sound bank is balanced. Render each part alone and compare levels. In FluidR3 Mono the overdriven guitars sit about 22 dB under the drums.
-- Treat sampled playback as a practice track. Only the real recording sounds like the record, so offer a way to follow a recording the person owns.
+- Use an established playback engine and a recorded sound bank. A custom tone generator or a small sample set can play the correct pitches and timing and still not sound like a band.
+- Measure the mix. To find out whether a sound bank is balanced, render each part alone and compare the levels.
+- Treat sampled playback as a practice track. Only the original recording sounds like the record, so give people a way to sync a recording that they own.
 
-**Data**
+### Data
 
-- Take the notes from a file the person supplies. Do not copy tabs off websites. That conflicts with most sites' terms and with copyright.
-- Prefer Guitar Pro files over MIDI, because they carry string and fret.
-- Keep copyrighted tabs and recordings out of the repository and out of any hosted copy.
+- Read the notes from a file that the person supplies. Don't copy tabs from websites, because copying conflicts with most sites' terms and with copyright.
+- Prefer Guitar Pro files to MIDI files, because Guitar Pro files store the string and fret.
+- Keep copyrighted tabs and recordings out of the repository and out of any hosted copy of the app.
 - Keep the person's file on their device.
 
-**Defaults and wording**
+### Defaults and wording
 
-- Open on the whole song from bar 1 with looping off. A page that opens on one looping section looks broken.
-- Say plainly what is computed advice. The fingering, hand positions and root note are worked out by the app, not taken from the transcriber or the original player.
-- State what analysis depends on. Where a riff starts "in the bar" depends on how the transcriber drew the bar lines.
+- Open on the whole song from the first bar, with looping off. An app that opens on one looping section appears to be broken.
+- Identify computed results as computed. The app calculates the fingering, the hand positions, and the root note. They don't come from the transcriber or from the original player.
+- State what an analysis depends on. For example, where a riff starts in the bar depends on where the transcriber placed the bar lines.
 
-**Testing**
+### Testing
 
-- Check results against known facts: every note's pitch against its string and fret, and the song's length against the published length.
-- Test on the real device. Desktop browsers at phone size do not show problems such as a phone's silent setting muting web audio.
-- Triage reports of "it does not work" by symptom (no sound, wrong notes, wrong tone, stops early) before changing code.
+- Check results against known facts. For example, compare each note's pitch with its string and fret, and compare the song's length with the published length.
+- Test on the target device. A desktop browser set to a phone-sized window doesn't reproduce problems such as a phone's silent setting muting web audio.
+- Before you change code in response to a problem report, identify the symptom: no sound, wrong notes, wrong tone, or playback that stops early.
 
-## Testing and known limits
+## Testing and known limitations
 
-**Checked**
+The following behavior is verified:
 
-- One Guitar Pro 8 file with six parts and 192 bars: every fretted note's pitch equals its string tuning plus fret, and the computed length matches the published length of the song.
-- Playback speed, looping, section changes, stepping, tapping the tab and the four listening modes, in desktop Chromium at phone size.
-- Recording sync held within about 11 ms in a test with a synthetic recording.
-- The app has been run on an iPhone, including file opening and playback.
+- With one Guitar Pro 8 file that has six parts and 192 bars, every fretted note's pitch equals its string tuning plus its fret, and the computed song length matches the published length.
+- In desktop Chromium at a phone-sized window, playback speed, looping, section changes, single-note movement, tab selection, and the listening modes work.
+- With a synthetic recording, recording sync stays within about 11 milliseconds.
+- On an iPhone, the app opens a file and plays it.
 
-**Limits**
+The app has the following limitations:
 
-- Fingering output has been reviewed on paper but not validated by players.
-- Files with repeats or alternate endings are supported in code but not tested.
-- Mix levels are tuned for this sound bank and for overdriven and distortion guitars. Other instruments keep the levels from the tab file.
-- The vocal line plays on whatever instrument the tab file assigns, often a wind instrument.
-- The first load downloads about 16 MB.
-- Automatic alignment with a recording is not included. You match notes by ear.
+- Players haven't validated the fingering output.
+- Files that contain repeats or alternate endings aren't tested.
+- The mix is tuned for the FluidR3 Mono sound bank and for overdriven and distortion guitars. Other instruments keep the levels from the tab file.
+- The vocal line plays on the instrument that the tab file assigns, which is often a wind instrument.
+- The first visit downloads about 16 MB.
+- The app doesn't align a recording automatically. You match notes by listening.
 
 ## Project layout
 
-| Path | Purpose |
-| --- | --- |
-| `index.html` | The whole app: layout, styles and script |
-| `alphaTab.min.js` | alphaTab 1.9.0, which reads tab files, draws the tab and plays it |
-| `FluidR3Mono_GM.sf3` | General MIDI sound bank, about 14 MB |
-| `font/Bravura.woff2` | Music font used by alphaTab |
-| `licenses/` | License texts for the three bundled components |
-| `docs/screenshot.png` | Screenshot used in this file |
+The following table describes the files in the repository:
 
-The page loads its text fonts from Google Fonts and falls back to system fonts when offline.
+| Path | Description |
+| --- | --- |
+| `index.html` | The app: layout, styles, and script |
+| `alphaTab.min.js` | alphaTab 1.9.0, which reads tab files, draws the tab, and plays it |
+| `FluidR3Mono_GM.sf3` | The General MIDI sound bank, about 14 MB |
+| `font/Bravura.woff2` | The music font that alphaTab uses |
+| `licenses/` | License texts for the bundled components |
+| `docs/screenshot.png` | The screenshot in this document |
+
+The page loads its text fonts from Google Fonts. If the fonts aren't available, the page uses system fonts.
 
 ## Credits and licenses
+
+The repository bundles the following components:
 
 | Component | Author | License |
 | --- | --- | --- |
 | [alphaTab](https://alphatab.net) | Daniel Kuschny and contributors | MPL 2.0 |
-| FluidR3 Mono GM sound bank | Frank Wen (original), Michael Cowgill (mono version), with instruments by Ethan Winer and Michael Schorsch | MIT |
+| FluidR3 Mono GM sound bank | Frank Wen (original) and Michael Cowgill (mono version), with instruments by Ethan Winer and Michael Schorsch | MIT |
 | Bravura music font | Steinberg | SIL Open Font License 1.1 |
 
-Full texts are in `licenses/`. No license has been chosen yet for the app's own code in `index.html`. Add a `LICENSE` file before inviting others to reuse it.
+The full license texts are in the `licenses/` folder.
 
-Song tabs and recordings belong to their owners and are not part of this project.
+The app's own code in `index.html` has no license. Before you invite others to reuse the code, add a `LICENSE` file.
+
+Song tabs and recordings belong to their owners and aren't part of this repository.
