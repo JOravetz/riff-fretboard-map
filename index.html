@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Riff fretboard map</title>
+<meta name="claude:search" content="Interactive guitar fretboard viewer for Guitar Pro (.gp) files. A person opens their own tab file, then watches notes light up on the neck with a suggested fretting finger on each, colored by scale degree, with hand position, position shifts and a beat grid showing where a repeated riff starts against the bar line and the drums. Rosewood neck on a pale blue page. Also a tab player, fretboard animator or riff analyzer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#a9d0d9,#12262d);--ink:light-dark(#10232a,#e4f1f3);--ctl:light-dark(#d3e9ed,#21414b);--on:light-dark(#10232a,#f0d9a8);--onink:light-dark(#fff,#1c1205)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 16px}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h2{font-size:24px;margin:28px 0 6px}p{margin:4px 0 10px;max-width:68ch}
+button,select,.file{font:500 16px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--ctl);border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+select{width:100%}:focus-visible,.file:focus-within{outline:3px solid var(--on);outline-offset:2px}
+.on{background:var(--on);color:var(--onink)}
+canvas{display:block;width:100%}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:16px 0 10px}
+h1{font-size:32px}.file{display:inline-flex;align-items:center}.file input{position:absolute;opacity:0;width:1px;height:1px}
+#msg{margin:0 0 10px;font-size:15px}
+.neck{background:#2f1a13;color:#f3e9dc;overflow-x:auto}
+#neck{margin:auto;max-width:1240px;touch-action:pan-x pan-y}
+#now{display:flex;flex-wrap:wrap;gap:2px 18px;padding:10px 0;font-size:16px;min-height:44px}#now b{font-weight:600}
+</style>
+<div class="w"><header><h1>Riff fretboard map</h1><label class="file">Open a tab file<input type="file" id="file"></label></header>
+<p id="msg" role="status">Loading…</p></div>
+<div class="neck"><canvas id="neck" role="img" aria-label="Guitar neck with the notes of the selected section"></canvas></div>
+<div class="w"><div id="now" aria-live="off"></div>
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.bar #play{min-width:92px}
+.sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.sel label{font-size:14px}
+#key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:14px}#key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #0005}
+</style>
+<div class="bar"><button id="play" class="on">Play</button><button id="prev">Previous note</button><button id="next">Next note</button><button id="loop" aria-pressed="false">Loop</button></div>
+<div class="sel"><label>Part<select id="track"></select></label><label>Section<select id="sec"></select></label>
+<label>Hear<select id="hear"><option value="band">Full band</option><option value="drums">This part and drums</option><option value="part">This part only</option><option value="off">No sound</option><option value="rec" disabled>My recording</option></select></label>
+<label>Speed<select id="spd"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>100%</option></select></label>
+<label>Colors measured from<select id="root"></select></label><label>Number on each note<select id="num"><option value="fg">Finger to use</option><option value="deg">Scale degree</option></select></label></div>
+<div id="key"></div><p style="font-size:14px;margin:8px 0 0">Fingers: 1 index, 2 middle, 3 ring, 4 little, 0 open string. They are worked out by this page for least hand movement; the tab file has none.</p>
+<p style="font-size:14px;margin-top:12px">No sound on an iPhone? Turn off Silent mode and turn the volume up.</p>
+<h2>Tab</h2><p>Tap a note to jump to it.</p></div>
+<style>.tab{background:#fff;color:#000;overflow-x:auto;position:relative;min-height:120px}.at-cursor-bar{background:#ff6a4d22}.at-cursor-beat{background:#ff6a4d;width:3px}.at-selection div{background:#7fd0ff44}.at-highlight *{fill:#d0431f;stroke:#d0431f}</style>
+<div class="tab"><div id="at"></div></div><div class="w">
+<h2>Against the beat</h2><p id="motif"></p></div>
+<style>.grid{background:#1b2226}#grid{max-width:1240px;margin:auto;touch-action:pan-y;cursor:grab}#starts{display:flex;gap:8px;overflow-x:auto;padding:12px 0}#starts button{flex:none}</style>
+<div class="grid"><canvas id="grid" role="img" aria-label="Beat grid: riff notes above the drums, with bar lines"></canvas></div>
+<div class="w"><div id="starts"></div>
+<style>.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 40px;padding-bottom:40px}.row{display:grid;grid-template-columns:112px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:6px 0}.row span:nth-child(2){background:var(--ctl);height:18px}.row i{display:block;height:100%;background:light-dark(#5a2f20,#d08a5c)}.row span:last-child{text-align:right}</style>
+<style>#recs{background:var(--ctl);padding:4px 16px 14px;margin:24px -16px}#recs h2{margin-top:18px}#recs button,#recs .file{background:var(--on);color:var(--onink)}#recs button:disabled{opacity:.45}#recs ol{margin:0 0 10px;padding-left:22px;max-width:68ch}audio{width:100%;margin:6px 0}</style>
+<section id="recs"><h2>Play the real recording</h2><p>Use an audio file you own. The fretboard follows it, and the file stays in this browser.</p><label class="file">Choose an audio file<input type="file" id="recf" accept="audio/*,.mp3,.m4a,.wav"></label>
+<div id="recbox" hidden><p id="recname" style="margin-top:12px;font-weight:600"></p><ol><li>Use Next note until the fretboard shows a note you will recognize, such as the first note of a riff.</li><li>Play the recording here and tap Match at the moment you hear that note.</li><li>Press the main Play button. It now plays your recording.</li></ol><audio id="audio" controls preload="auto"></audio>
+<div class="bar"><button id="match">Match this note now</button><button id="early">Fretboard is early</button><button id="late">Fretboard is late</button><button id="clear">Clear matches</button></div><p id="pts" role="status"></p></div></section>
+<div class="two"><section><h2>Hand positions</h2><p id="shifts"></p><div id="pos"></div></section><section><h2>Most-used notes</h2><p>Share of picked notes in this section.</p><div id="use"></div></section></div><p style="font-size:14px;padding-bottom:24px">Playback and tab drawing: <a style="color:inherit" href="https://alphatab.net">alphaTab</a> (MPL 2.0). Sounds: FluidR3 Mono sound bank by Frank Wen and Michael Cowgill (MIT). Music font: Bravura (SIL OFL).</p></div>
+<script src="alphaTab.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),N=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],
+DEG=['1','♭2','2','♭3','3','4','♭5','5','♭6','6','♭7','7'],
+COL=['#ff6a4d','#e6ddd2','#e6ddd2','#ffd24a','#ffd24a','#e6ddd2','#5fe3a6','#7fd0ff','#e6ddd2','#e6ddd2','#cdaaff','#cdaaff'];
+$('key').innerHTML=[['#ff6a4d','Root (1)'],['#ffd24a','Third (♭3, 3)'],['#5fe3a6','Flat five (♭5)'],['#7fd0ff','Fifth (5)'],['#cdaaff','Seventh (♭7, 7)'],['#e6ddd2','Other notes']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('');
+$('root').innerHTML=N.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+const CH={'0,7':'5','0,4,7':'','0,3,7':'m','0,4,7,10':'7','0,3,7,10':'m7','0,4,7,11':'maj7','0,5,7':'sus4','0,2,7':'sus2','0,3,6':'dim','0,4,10':'7','0,3,10':'m7','0,4':' (no 5th)','0,3':'m (no 5th)'};
+const chord=ms=>{const s=[...new Set(ms.map(m=>m%12))];if(s.length<2)return'';const lo=Math.min(...ms)%12;
+ for(const r of [lo,...s]){const k=s.map(p=>(p-r+12)%12).sort((a,b)=>a-b).join();if(k in CH)return N[r]+CH[k]+(r!==lo?'/'+N[lo]:'')}return''};
+
+/* ---- alphaTab reads the file; this turns its score into plain note lists ---- */
+function fromScore(sc){const Q=960,PM=window.alphaTab.model.PercussionMapper,M=sc.masterBars.map(m=>({q:m.start/Q,len:m.calculateDuration()/Q,a:m.timeSignatureNumerator,b:m.timeSignatureDenominator})),
+ S=sc.masterBars.filter(m=>m.section).map(m=>({bar:m.index,name:(m.section.text||m.section.marker||'Section').trim().replace(/^\[|\]$/g,'')})),tp=[];
+ for(const m of sc.masterBars)for(const a of m.tempoAutomations||[])tp.push({q:(m.start+a.ratioPosition*m.calculateDuration())/Q,v:a.value});
+ if(!tp.length)tp.push({q:0,v:sc.tempo||120});
+ const tracks=sc.tracks.map(t=>{const st=t.staves[0],drum=st.isPercussion,tune=drum||!st.isStringed?[]:[...st.tuning].reverse(),notes=[],by=new Map(),pa=t.percussionArticulations||[];
+  for(const bar of st.bars)for(const v of bar.voices)for(const be of v.beats){if(be.isEmpty||be.isRest)continue;const q=be.absolutePlaybackStart/Q,d=be.playbackDuration/Q;
+   for(const n of be.notes){const o=n.isTieDestination&&by.get(n.tieOrigin);if(o){o.d=Math.max(o.d,q+d-o.q);by.set(n,o);continue}
+    const x={q,d,s:n.string-1,f:n.fret,m:drum?(pa[n.percussionArticulation]?.outputMidiNumber??PM?.getArticulation(n)?.outputMidiNumber??38):n.realValue,x:n.isDead,b:(n.maxBendPoint?.value||0)/2,g:be.graceType!==0,sl:n.slideOutType===1||n.slideOutType===2,h:n.isHammerPullOrigin};by.set(n,x);notes.push(x)}}
+  notes.sort((a,b)=>a.q-b.q||a.s-b.s);return{name:t.name||'Part',tune,drum,notes}}),L=sc.masterBars.at(-1);
+ return{title:sc.title||'Untitled',artist:sc.artist,tracks,M,S,tp,end:(L.start+L.calculateDuration())/Q,rep:sc.masterBars.some(m=>m.isRepeatStart||m.isRepeatEnd||m.alternateEndings)}}
+const DEMO=`\\title "Sample riff"
+\\tempo 104
+.
+\\track "Guitar"
+\\instrument 29
+\\tuning e4 b3 g3 d3 a2 e2
+:8 0.6 3.6 5.6 0.6 5.5 3.6 5.6 7.5 | 0.6 3.6 5.6 0.6 :4 5.5 7.5 | :8 0.6 3.6 5.6 0.6 5.5 3.6 5.6 7.5 | :4 5.5 7.5 :2 7.4
+\\track "Bass"
+\\instrument 33
+\\tuning g2 d2 a1 e1
+:4 0.4 0.4 3.4 5.4 | 0.4 0.4 5.4 3.4 | 0.4 0.4 3.4 5.4 | 5.4 3.4 :2 0.4`;
+
+/* ---- timing: quarter notes to seconds, with tempo ramps ---- */
+let song,seg,T,ns,sec,A,B,pos=0,play=false,loop=false,root=9,hands=[],mot=null,cur=-1;
+const segs=()=>{const t=song.tp.length?[...song.tp].sort((a,b)=>a.q-b.q):[{q:0,v:120}];if(t[0].q>0)t.unshift({q:0,v:t[0].v});let s=0;
+ return t.map((a,i)=>{const n=t[i+1],e=n?n.q:Infinity,k=a.lin&&n&&e>a.q?(n.v-a.v)/(e-a.q):0,o={q:a.q,v:a.v,k,s,e};if(n)s+=dur(o,e-a.q);return o})},
+dur=(o,x)=>Math.abs(o.k)<1e-9?60*x/o.v:60/o.k*Math.log((o.v+o.k*x)/o.v),
+q2s=q=>{const o=seg.findLast(o=>o.q<=q)||seg[0];return o.s+dur(o,q-o.q)},
+s2q=s=>{const o=seg.findLast(o=>o.s<=s)||seg[0],x=s-o.s;return o.q+(Math.abs(o.k)<1e-9?x*o.v/60:o.v*(Math.exp(x*o.k/60)-1)/o.k)},
+barAt=q=>Math.max(0,song.M.findLastIndex(m=>m.q<=q+1e-6)),
+bt=q=>{const m=song.M[barAt(q)],b=(q-m.q)*m.b/4+1,w=Math.floor(b+1e-6),f=b-w;return`${w}${f<.02?'':Math.abs(f-.5)<.02?' and':Math.abs(f-.25)<.02?' e':Math.abs(f-.75)<.02?' a':'+'}`};
+
+/* ---- analysis ---- */
+/* ---- fingering: one fretting-hand finger per note, chosen over the whole part to keep the hand still,
+   avoid stretches and weak-finger bends, and keep slides on one finger. Strings and frets stay as written. ---- */
+const FW=[0,0,0,.1,.4],BW=[0,1.5,.4,0,1.2],shapeC=new Map();
+function shapes(ev,open){const key=ev.map(n=>n.s+':'+n.f+(n.b>=1?'b':'')).join()+'|'+open.join(),hit=shapeC.get(key);if(hit)return hit;
+ const n=ev.length,out=[],fg=Array(n),bend=(j,k)=>ev[j].b>=1?BW[k]:0;
+ if(n===1){const f=ev[0].f;for(let k=1;k<=4;k++)if(f-k+1>=1)out.push({p:f-k+1,fg:[k],c:FW[k]+bend(0,k)});out.push({p:f+1,fg:[1],c:1.2+bend(0,1)});if(f>4)out.push({p:f-4,fg:[4],c:1.6+bend(0,4)})}
+ else{const go=(i,lo)=>{if(i<n){for(let k=lo;k<=4;k++){if(i&&k===fg[i-1]&&ev[i].f!==ev[i-1].f)continue;fg[i]=k;go(i+1,k)}return}
+   let c=0;for(let j=0;j<n;j++)c+=FW[fg[j]]+bend(j,fg[j]);
+   /* hand position is where the index finger sits, read from the lowest finger in use */
+   const p=ev[0].f-fg[0]+1;if(p<1)return;
+   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=ev[j].f-ev[i].f,k=fg[j]-fg[i];if(k&&(d>k+1||d<k-2))return;if(k&&d>k)c+=1.2;if(k&&d<k)c+=.2*(k-d)}
+   /* notes sharing a finger are a barre: nothing lower or open may sound between its strings */
+   for(let k=1;k<=4;k++){const g=ev.filter((_,j)=>fg[j]===k);if(g.length<2)continue;const lo=Math.min(...g.map(x=>x.s)),hi=Math.max(...g.map(x=>x.s));
+    if(open.some(o=>o>lo&&o<hi)||ev.some((x,j)=>fg[j]!==k&&x.s>lo&&x.s<hi&&x.f<g[0].f))return;if(k>1&&(hi-lo>2||ev.some((x,j)=>fg[j]!==k&&x.s>lo&&x.s<hi)))return;c+=(k>1?.5:.3)+.1*(hi-lo)}
+   out.push({p,fg:[...fg],c})};go(0,1)}
+ if(!out.length){const p=Math.max(1,Math.min(...ev.map(x=>x.f)));out.push({p,fg:ev.map(x=>Math.min(4,Math.max(1,x.f-p+1))),c:9})}
+ out.sort((a,b)=>a.c-b.c);const res=out.slice(0,8);shapeC.set(key,res);return res}
+function fingering(t){const E=[];for(const n of t.notes){if(n.x)continue;const e=E.at(-1);if(e&&Math.abs(e.q-n.q)<1e-6)e.all.push(n);else E.push({q:n.q,all:[n]})}
+ const ev=E.map(e=>({q:e.q,t:q2s(e.q),n:e.all.filter(n=>n.f>0).sort((a,b)=>a.f-b.f||a.s-b.s),open:e.all.filter(n=>!n.f).map(n=>n.s)})).filter(e=>e.n.length);
+ for(const n of t.notes)n.fg=0;if(!ev.length)return;
+ let prev=null;const back=[];for(const e of ev){const O=shapes(e.n,e.open),cost=O.map(o=>o.c),bp=O.map(()=>0);
+  if(prev){const dt=e.t-prev.e.t,w=dt>1?.3:dt>.4?.6:1;O.forEach((o,j)=>{let best=1e9;prev.O.forEach((po,i)=>{const d=Math.abs(o.p-po.p);let c=w*(d+(d?.8:0));
+    prev.e.n.forEach((a,x)=>e.n.forEach((b,y)=>{const same=po.fg[x]===o.fg[y];
+     if(a.sl&&a.s===b.s&&a.f!==b.f){if(same)c=Math.min(c,.1);else c+=4}
+     else if(a.h&&a.s===b.s&&a.f!==b.f){if(same)c+=5;if(d)c+=2}
+     else if(same&&dt<.3&&a.s!==b.s&&a.f===b.f&&!d)c+=.3*w}));
+    const v=prev.cost[i]+c;if(v<best){best=v;bp[j]=i}});cost[j]+=best})}
+  back.push(bp);prev={e,O,cost}}
+ let j=prev.cost.indexOf(Math.min(...prev.cost));for(let i=ev.length-1;i>=0;i--){const o=shapes(ev[i].n,ev[i].open)[j];ev[i].n.forEach((n,k)=>{n.fg=o.fg[k];n.hp=o.p});j=back[i][j]}}
+const handsOf=l=>{const o=[];let lastQ=-1;for(const n of l){if(!n.fg||n.x||n.q===lastQ)continue;lastQ=n.q;const h=o.at(-1);if(h&&h.p===n.hp)h.n++;else o.push({q:n.q,p:n.hp,n:1})}return o};
+function motif(l){const e=[];for(const n of l){const p=e.at(-1);if(n.g)continue;if(p&&Math.abs(p.q-n.q)<1e-6)p.k+=','+n.s+':'+n.f;else e.push({q:n.q,k:n.s+':'+n.f,e:n.q+n.d})}
+ let best=null;for(let L=Math.min(28,e.length>>1);L>=5;L--){const m=new Map();for(let i=0;i+L<=e.length;i++){let k='';for(let j=0;j<L;j++)k+=e[i+j].k+(j<L-1?'@'+(e[i+j+1].q-e[i+j].q).toFixed(3)+' ':'');const a=m.get(k)||[];if(!a.length||a.at(-1)+L<=i)a.push(i);m.set(k,a)}
+  for(const a of m.values())if(a.length>1&&new Set(Array.from({length:L},(_,j)=>e[a[0]+j].k)).size>2){const sc=(a.length-1)*L;if(!best||sc>best.sc)best={sc,L,at:a.map(i=>({q:e[i].q,e:Math.max(e[i+L-1].q+.25,Math.min(e[i+L-1].e,e[i+L]?.q??1e9))}))}}}
+ return best}
+function guessRoot(){const h=Array(12).fill(0);for(const t of song.tracks)if(!t.drum)for(const n of t.notes)if(!n.x)h[n.m%12]+=n.d;const w=[5,-2,1,1.5,1.5,1.5,0,3,-1,1,2,-1];let b=0,bs=-1e9;for(let r=0;r<12;r++){let s=0;for(let i=0;i<12;i++)s+=w[i]*h[(r+i)%12];if(s>bs){bs=s;b=r}}return b}
+
+function load(s,st){song=s;stop();seg=segs();
+ $('track').replaceChildren(...s.tracks.map((t,i)=>[t,i]).filter(([t])=>!t.drum&&t.tune.length&&t.notes.length).map(([t,i])=>new Option(t.name,i)));
+ const c={},S=s.S.map((x,i)=>{c[x.name]=(c[x.name]||0)+1;return{...x,to:s.S[i+1]?.bar??s.M.length}}),tot={...c},k={};
+ sec=[{name:'Whole song',bar:0,to:s.M.length},...S.map(x=>({...x,name:tot[x.name]>1?x.name+' '+(k[x.name]=(k[x.name]||0)+1):x.name}))];
+ $('sec').replaceChildren(...sec.map((x,i)=>new Option(`${x.name} (bars ${x.bar+1}–${x.to})`,i)));
+ if(st?.num)$('num').value=st.num;root=st?.root??guessRoot();$('root').value=root;if(st?.t!=null)$('track').value=st.t;if(!$('track').value)$('track').selectedIndex=0;
+ T=s.tracks[$('track').value];
+ const i=st?.sec??0;
+ $('sec').value=i;pick(st?.pos)}
+function pick(p){T=song.tracks[$('track').value];const x=sec[$('sec').value];A=song.M[x.bar].q;B=song.M[x.to]?.q??song.end;ns=T.notes.filter(n=>n.q>=A-1e-6&&n.q<B-1e-6);const ti=+$('track').value;if(score&&shown>=0&&shown!==ti){shown=ti;api.renderTracks([score.tracks[ti]])}applyHear();applyRange();
+ if(!T.fingered){fingering(T);T.fingered=1}hands=handsOf(ns);mot=motif(ns);seek(p>=A&&p<B?p:+$('sec').value?(ns.find(n=>!n.x)?.q??A):A);
+ const r=ns.filter(n=>!n.x),tot=r.length||1,cnt=(f)=>{const m=new Map();for(const n of r){const k=f(n);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,6)};
+ const rows=(l,t)=>l.map(([k,v])=>`<div class="row"><span>${k}</span><span><i style="width:${100*v/l[0][1]}%"></i></span><span>${Math.round(100*v/t)}%</span></div>`).join('')||'<p>No notes in this section.</p>';
+ $('use').innerHTML=rows(cnt(n=>`${N[n.m%12]}, fret ${n.f}`),tot);
+ const hp=new Map();let ht=0;for(const h of hands){hp.set(h.p,(hp.get(h.p)||0)+h.n);ht+=h.n}
+ $('pos').innerHTML=rows([...hp].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([p,v])=>[`Frets ${p}–${p+3}`,v]),ht||1);
+ const sh=Math.max(0,hands.length-1);$('shifts').textContent=`${sh} position ${sh===1?'shift':'shifts'} with this fingering. The dashed box starts at the fret under your index finger.`;
+ if(mot){const o=new Set(mot.at.map(a=>bt(a.q)));$('motif').textContent=`The strongest repeated phrase has ${mot.L} attacks and appears ${mot.at.length} times. `+(o.size>1?`It starts on ${o.size} different places in the bar as written, so it moves against the bar line.`:`It always starts on beat ${[...o][0]}.`);
+  $('starts').replaceChildren(...mot.at.map(a=>{const b=document.createElement('button');b.textContent=`Bar ${barAt(a.q)+1}, beat ${bt(a.q)}`;b.onclick=()=>seek(a.q);return b}))}
+ else{$('motif').textContent='No phrase of five or more attacks repeats exactly in this section.';$('starts').replaceChildren()}
+ size()}
+
+/* ---- drawing ---- */
+const cv=(id,h)=>{const c=$(id),r=Math.min(devicePixelRatio||1,2.5),w=c.clientWidth;c.style.height=h+'px';c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h}};
+let K,G,f0,f1;const FF='600 13px Barlow,system-ui,sans-serif';
+function size(){if(!song)return;const fr=ns.filter(n=>!n.x&&n.f).map(n=>n.f);f0=Math.max(0,Math.min(...fr,5)-1);if(f0<3)f0=0;f1=Math.max(f0+7,...fr)+1;f1=Math.min(Math.max(f1,f0+8),25);
+ const n=T.tune.length,w=$('neck').parentElement.clientWidth;$('neck').style.minWidth=Math.max(0,(f1-f0)*31+44)+'px';
+ K=cv('neck',n*Math.min(46,Math.max(34,w/22))+42);G=cv('grid',250);draw()}
+const X=f=>{const l=f0?14:40,u=(K.w-l-10)/(f1-f0);return f<=f0&&!f0?20:l+(f-f0-.5)*u},Y=s=>{const n=T.tune.length,p=(K.h-42)/n;return 12+p*(n-1-s+.5)};
+const dot=(g,x,y,r,c,t,a=1)=>{g.globalAlpha=a;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();if(t){g.fillStyle='#1a100b';g.font=`600 ${Math.max(11,r)}px Barlow,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y+.5)}g.globalAlpha=1};
+const dg=n=>(n.m-root+120)%12;
+function draw(){const{g,w,h}=K,n=T.tune.length,l=f0?14:40,u=(w-l-10)/(f1-f0),t=Y(n-1)-14,b=Y(0)+14;
+ const wd=g.createLinearGradient(0,t,0,b);wd.addColorStop(0,'#5b3323');wd.addColorStop(1,'#43241a');g.fillStyle='#2f1a13';g.fillRect(0,0,w,h);g.fillStyle=wd;g.fillRect(l,t,w-l-10,b-t);
+ g.fillStyle='#d8cfc0';for(let f=f0+1;f<=f1;f++){const x=X(f);if([3,5,7,9,15,17,19,21].includes(f)){g.beginPath();g.arc(x,(t+b)/2,5,0,7);g.fill()}if(f%12===0)for(const y of[t+(b-t)*.3,t+(b-t)*.7]){g.beginPath();g.arc(x,y,5,0,7);g.fill()}
+  g.font=FF;g.textAlign='center';g.textBaseline='middle';g.fillText(f,x,h-12)}
+ for(let f=f0;f<=f1;f++){const x=l+(f-f0)*u;g.fillStyle=f?'#b9b4aa':'#efe6d3';g.fillRect(x-(f?1:3),t,f?2:6,b-t)}
+ for(let s=0;s<n;s++){g.fillStyle='#d9d2c4';const k=1+(n-1-s)*.35;g.fillRect(f0?l:4,Y(s)-k/2,w,k)}
+ const H=hands.findLast(x=>x.q<=pos+1e-6)||hands[0];if(H){const x=l+(H.p-1-f0)*u;g.strokeStyle='#ffe7ba';g.lineWidth=2;g.setLineDash([6,4]);g.strokeRect(x+2,t+2,Math.min(4*u,w-10-x)-4,b-t-4);g.setLineDash([])}
+ const c=new Map();for(const x of ns)if(!x.x){const k=x.s*100+x.f;const o=c.get(k)||{x,n:0};o.n++;c.set(k,o)}
+ const mx=Math.max(1,...[...c.values()].map(o=>o.n)),R=Math.min(u/2-1,15);for(const o of c.values())dot(g,X(o.x.f),Y(o.x.s),R*(.5+.35*Math.sqrt(o.n/mx)),COL[dg(o.x)],'',.42);
+ const on=ns.filter(x=>x.q<=pos+1e-6&&x.q+x.d>pos+1e-6);
+ for(const x of on){const px=X(x.f),py=Y(x.s);if(x.x){g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(px-7,py-7);g.lineTo(px+7,py+7);g.moveTo(px+7,py-7);g.lineTo(px-7,py+7);g.stroke();continue}
+  dot(g,px,py,R+3,'#fff');dot(g,px,py,R+1,COL[dg(x)],$('num').value==='deg'?DEG[dg(x)]:String(x.fg||0));if(x.b){g.strokeStyle='#fff';g.lineWidth=2.5;const d=py>40?-1:1;g.beginPath();g.moveTo(px+R,py);g.quadraticCurveTo(px+R+8,py,px+R+8,py+d*18);g.moveTo(px+R+3,py+d*13);g.lineTo(px+R+8,py+d*19);g.lineTo(px+R+13,py+d*13);g.stroke()}}
+ const sc=$('neck').parentElement,av=on.find(x=>!x.x);if(av&&sc.scrollWidth>sc.clientWidth+4){const px=X(av.f);if(px<sc.scrollLeft+30||px>sc.scrollLeft+sc.clientWidth-30)sc.scrollLeft=px-sc.clientWidth/2}
+ const pn=on.filter(x=>!x.x),bi=barAt(pos),m=song.M[bi],nm=chord(pn.map(x=>x.m)),bn={0.5:'quarter-tone',1:'half-step',2:'whole-step'},bd=pn.find(x=>x.b);
+ $('now').innerHTML=`<span><b>Bar ${bi+1}</b> (${m.a}/${m.b}), beat ${bt(Math.floor((pos-m.q)*4+1e-6)/4+m.q)}</span><span>${pn.length?pn.map(x=>`${N[x.m%12]} (${DEG[dg(x)]}) ${x.fg?['','index','middle','ring','little'][x.fg]+' finger':'open'}`).join(', '):on.length?'Muted hit':'Rest'}</span>${nm?`<span><b>${nm}</b> chord</span>`:''}${bd?`<span>${bn[bd.b]||bd.b+' semitone'} bend</span>`:''}`;
+ grid()}
+const PX=()=>G.w<600?44:64;
+function grid(){const{g,w,h}=G,p=PX(),x0=w*.3,x=q=>x0+(q-pos)*p,q0=pos-x0/p-1,q1=pos+(w-x0)/p+1,n=T.tune.length,top=54,gh=112/(n-1),D=song.tracks.find(t=>t.drum);
+ g.fillStyle='#1b2226';g.fillRect(0,0,w,h);g.font=FF;g.textBaseline='middle';g.textAlign='left';
+ song.M.forEach((m,i)=>{if(m.q>q1||m.q+m.len<q0)return;const s=4/m.b;if(i%2){g.fillStyle='#222c31';g.fillRect(x(m.q),24,m.len*p,h-24)}for(let k=0;k*s<m.len-1e-6;k++){g.fillStyle=k?'#3d4a50':'#e8eef0';g.fillRect(x(m.q+k*s)-(k?.5:1),24,k?1:2,h-24)}g.fillStyle='#e8eef0';g.fillText(`${i+1}  ${m.a}/${m.b}`,x(m.q)+4,12)});
+ if(mot)mot.at.forEach(a=>{if(a.q>q1||a.e<q0)return;g.fillStyle='#ff6a4d';g.fillRect(x(a.q),28,(a.e-a.q)*p-3,5);g.fillRect(x(a.q),28,3,150)});
+ for(let s=0;s<n;s++){g.fillStyle='#55636a';g.fillRect(0,top+gh*(n-1-s),w,1)}
+ for(const o of ns){if(o.q>q1||o.q+o.d<q0)continue;const y=top+gh*(n-1-o.s),W=Math.max(o.d*p-2,g.measureText(o.f).width+4);g.globalAlpha=o.q<=pos&&o.q+o.d>pos?1:.72;g.fillStyle=o.x?'#8c979c':COL[dg(o)];g.fillRect(x(o.q),y-8,W,16);g.fillStyle='#14100e';g.fillText(o.x?'x':o.f,x(o.q)+3,y+1);g.globalAlpha=1}
+ if(D){const L=m=>m===35||m===36?2:m>=37&&m<=40?1:[42,44,46,51,53,59,49,57,52,55].includes(m)?0:-1;for(const o of D.notes){if(o.q<q0||o.q>q1)continue;const k=L(o.m);if(k<0)continue;g.fillStyle=['#8fa3ab','#ffffff','#f0c27a'][k];g.fillRect(x(o.q),190+k*20,k?9:5,14)}
+  ['Cymbal','Snare','Kick'].forEach((t,k)=>{const W=g.measureText(t).width+10;g.fillStyle='#1b2226e6';g.fillRect(0,188+k*20,W,18);g.fillStyle='#cdd7db';g.fillText(t,4,197+k*20)})}
+ g.fillStyle='#fff';g.fillRect(x0-1,22,2,h)}
+
+/* ---- sound and timing: alphaTab's player with a General MIDI sound bank ---- */
+const AT=window.alphaTab,here=f=>new URL(f,document.baseURI).href;
+let api,score,anchor={q:0,w:0},sf=0,mb=0,shown=-1,pend=null,busy=false;
+const mode=()=>$('hear').value,isRec=()=>mode()==='rec'&&rec.pts.length;
+/* a person's own recording, tied to the tab at matched points */
+const rec={pts:[],name:''},el=$('audio'),slope=(p,i)=>(p[i+1].s-p[i].s)/(p[i+1].t-p[i].t);
+const t2s=t=>{const p=rec.pts,i=p.findLastIndex(x=>x.t<=t);return i<0?p[0].s+(t-p[0].t):i===p.length-1?p[i].s+(t-p[i].t):p[i].s+(t-p[i].t)*slope(p,i)},
+s2t=s=>{const p=rec.pts,i=p.findLastIndex(x=>x.s<=s);return i<0?p[0].t+(s-p[0].s):i===p.length-1?p[i].t+(s-p[i].s):p[i].t+(s-p[i].s)/slope(p,i)};
+const ready=()=>!!api&&!!song&&api.isReadyForPlayback,
+tickOf=q=>{if(!song.rep||!api.tickCache)return Math.round(q*960);const i=barAt(q);return Math.round(api.tickCache.getMasterBarStart(score.masterBars[i])+(q-song.M[i].q)*960)},
+qOf=t=>{if(!song.rep||!api.tickCache)return t/960;const m=api.tickCache.masterBars.find(m=>t>=m.start&&t<m.end);return m?song.M[m.masterBar.index].q+(t-m.start)/960:t/960},
+label=()=>{$('play').textContent=play?'Pause':isRec()||ready()?'Play':sf<.98?`Loading sounds ${mb.toFixed(1)} of 13.9 MB`:'Preparing sounds'},
+sync=()=>{if(isRec())el.currentTime=Math.max(0,s2t(q2s(pos)))};
+/* this sound bank's overdriven guitars are far quieter than its drums (about 22 dB, measured), so applyHear evens out the mix */
+function applyHear(){if(!api||!score)return;const m=mode(),all=score.tracks,ti=+$('track').value;try{api.masterVolume=m==='off'||m==='rec'?0:1.2;for(const t of all){const p=t.playbackInfo.program;api.changeTrackVolume([t],t.staves[0].isPercussion?.6:p>=29&&p<=31?4.5:p>=32&&p<=39?.8:1)}api.changeTrackSolo(all,false);if(m==='part')api.changeTrackSolo([all[ti]],true);if(m==='drums')api.changeTrackSolo(all.filter((t,i)=>i===ti||t.staves[0].isPercussion),true)}catch(e){}}
+function applyRange(){if(!ready())return;try{api.isLooping=loop;api.playbackRange=+$('sec').value?{startTick:tickOf(A),endTick:tickOf(B)}:null}catch(e){}}
+async function start(){if(!song)return;if(isRec()){try{api.pause()}catch(e){}if(pos>=B-.01)pos=A;play=true;label();el.playbackRate=+$('spd').value;el.preservesPitch=el.webkitPreservesPitch=true;sync();try{await el.play()}catch(e){return stop()}return requestAnimationFrame(tick)}
+ el.pause();if(!ready())return;if(pos>=B-.01)pos=A;applyHear();applyRange();api.playbackSpeed=+$('spd').value;api.tickPosition=tickOf(pos);api.play()}
+function stop(){el.pause();try{api?.pause()}catch(e){}play=false;label()}
+function seek(q){pos=Math.min(Math.max(q,A),B-.001);anchor={q:pos,w:performance.now()};if(isRec()){if(play)sync()}else if(ready())try{api.tickPosition=tickOf(pos)}catch(e){}if(K)draw()}
+function tick(){if(!play)return;
+ if(isRec()){if(!el.seeking)pos=Math.max(A,s2q(Math.max(0,t2s(el.currentTime))));if(el.ended)return stop();if(pos>=B){if(loop){pos=A;sync()}else{pos=B-.001;stop()}}draw();return requestAnimationFrame(tick)}
+ pos=Math.min(Math.max(s2q(q2s(anchor.q)+(performance.now()-anchor.w)/1000*api.playbackSpeed),A),B-.001);draw();requestAnimationFrame(tick)}
+function makeApi(){api=new AT.AlphaTabApi($('at'),{core:{scriptFile:here('alphaTab.min.js'),fontDirectory:here('font/'),enableLazyLoading:true},display:{layoutMode:'horizontal',staveProfile:'tab',scale:.9},
+  player:{playerMode:'enabledsynthesizer',enableCursor:true,enableUserInteraction:true,scrollElement:$('at').parentElement,scrollMode:'continuous',scrollOffsetX:-30}});
+ api.soundFontLoaded.on(()=>{sf=1;label()});
+ /* the sound bank is fetched here so progress can be shown in megabytes, then handed to the player */
+ const bank=(async()=>{const res=await fetch(here('FluidR3Mono_GM.sf3'));if(!res.ok)throw Error('bank');const rd=res.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;sf=n/14563174*.98;mb=n/1048576;label()}const u=new Uint8Array(n);let k=0;for(const p of parts){u.set(p,k);k+=p.length}return u})(),
+ give=async()=>{try{api.loadSoundFont(await bank,false)}catch(e){$('msg').textContent='The instrument sounds did not load. Check your connection and reload the page.'}};
+ if(api.player.isReady)give();else api.player.ready.on(give);
+ const up=()=>{if(!ready())return label();applyHear();applyRange();try{api.tickPosition=tickOf(pos)}catch(e){}label()};api.playerReady.on(up);api.midiLoaded.on(up);
+ api.playerStateChanged.on(e=>{if(isRec())return;const p=e.state===1;if(p&&!play){play=true;anchor={q:pos,w:performance.now()};requestAnimationFrame(tick)}else if(!p)play=false;label()});
+ api.playerPositionChanged.on(e=>{if(isRec()||!song||busy)return;const q=qOf(e.currentTick);anchor={q,w:performance.now()};
+  if(!play&&Math.abs(q-pos)>.01&&q>=A-.01&&q<B){pos=q;draw()}});
+ /* a tap on the tab jumps there; outside the chosen section it switches to the whole song */
+ api.beatMouseDown.on(b=>{if(!song||!b)return;const q=b.absolutePlaybackStart/960;if(q<A||q>=B){$('sec').value=0;pick(q)}else seek(q)});
+ api.scoreLoaded.on(sc=>{const s=fromScore(sc),p=pend;pend=null;if(!s.tracks.some(t=>!t.drum&&t.tune.length&&t.notes.length)){$('msg').textContent='This file has no guitar or bass tab.';return}
+  score=sc;shown=-1;load(s,p?.st);const ti=+$('track').value;shown=ti;if(ti)setTimeout(()=>api.renderTracks([sc.tracks[ti]]),0);
+  if(p?.buf){db('readwrite',x=>x.put(p.buf,'last')).catch(()=>{});if(rec.pts.length){rec.pts=[];$('hear').value='band';showPts()}}
+  $('msg').textContent=p?.demo?'Showing a short made-up riff. Open your own Guitar Pro file to replace it.':`${s.title}${s.artist?' by '+s.artist:''}, ${s.M.length} bars. The file stays in this browser and is not uploaded.`});
+ api.error.on(e=>{if(pend&&!pend.demo){pend=null;$('msg').textContent='This file could not be read. Guitar Pro files (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML are supported.';if(!song){pend={demo:1};api.tex(DEMO)}}else console.warn(e)})}
+const showPts=()=>{$('pts').textContent=rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
+save=()=>db('readwrite',s=>s.put({pts:rec.pts,name:rec.name,blob:rec.blob},'rec')).catch(()=>{}),
+setRec=(b,n,p)=>{rec.blob=b;rec.name=n;rec.pts=p;el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
+$('recf').onchange=e=>{const f=e.target.files[0];if(f){stop();setRec(f,f.name,[]);save()}e.target.value=''};
+$('match').onclick=()=>{const t=el.currentTime,x=q2s(pos);el.pause();const keep=rec.pts.filter(p=>Math.abs(p.s-x)>.05&&(p.s-x)*(p.t-t)>0),lost=rec.pts.some(p=>Math.abs(p.s-x)>.05&&!keep.includes(p));rec.pts=[...keep,{t,s:x}].sort((a,b)=>a.t-b.t);showPts();if(lost)$('pts').textContent+=' An earlier match contradicted this one, so it was removed.';save();$('hear').value='rec'};
+const nudge=d=>{rec.pts.forEach(p=>p.t+=d);showPts();save();if(play&&isRec())sync()};$('early').onclick=()=>nudge(.04);$('late').onclick=()=>nudge(-.04);
+$('clear').onclick=()=>{stop();rec.pts=[];$('hear').value='band';showPts();save()};
+$('play').onclick=()=>play?stop():start();
+const step=d=>{if(!song)return;stop();const u=[...new Set(ns.map(n=>n.q))],q=d>0?u.find(q=>q>pos+1e-4):u.findLast(q=>q<pos-1e-4);if(q!=null)seek(q)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+const tog=(b,v)=>{b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)};
+$('loop').onclick=e=>{tog(e.currentTarget,loop=!loop);applyRange()};$('hear').onchange=()=>{const p=play;stop();applyHear();if(p)start()};
+$('track').onchange=$('sec').onchange=()=>pick();$('spd').onchange=()=>{const v=+$('spd').value;anchor={q:pos,w:performance.now()};el.playbackRate=v;if(api)api.playbackSpeed=v};$('root').onchange=e=>{root=+e.target.value;draw()};$('num').onchange=()=>draw();
+let dr=null;$('grid').onpointerdown=e=>{if(!song)return;stop();dr={x:e.clientX,q:pos};e.target.setPointerCapture(e.pointerId)};$('grid').onpointermove=e=>dr&&seek(dr.q-(e.clientX-dr.x)/PX());$('grid').onpointerup=$('grid').onpointercancel=()=>dr=null;
+addEventListener('keydown',e=>{if(/SELECT|INPUT|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+
+/* ---- the last file is kept in this browser only ---- */
+const db=(m,f)=>new Promise((ok,no)=>{const r=indexedDB.open('riffmap',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=no;r.onsuccess=()=>{const q=f(r.result.transaction('f',m).objectStore('f'));q.onsuccess=()=>ok(q.result);q.onerror=no}});
+const openBuf=(buf,st,keep)=>{pend={st,buf:keep?buf:null};$('msg').textContent='Reading the file…';api.load(new Uint8Array(buf))};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;stop();openBuf(await f.arrayBuffer(),null,true);e.target.value=''};
+const state=()=>({t:+$('track').value,sec:+$('sec').value,root,pos,num:$('num').value});
+new ResizeObserver(()=>{if(song&&K&&$('neck').parentElement.clientWidth!==size.w){size.w=$('neck').parentElement.clientWidth;size()}}).observe(document.body);
+const hot=window.claude?.hot;hot?.snapshot?.(()=>state());
+const boot=async d=>{makeApi();label();let b=null;try{b=await db('readonly',s=>s.get('last'))}catch(e){}
+ if(b)openBuf(b,d&&'root'in d?d:null,false);else{pend={demo:1};api.tex(DEMO)}
+ try{const r=await db('readonly',s=>s.get('rec'));if(r?.blob)setRec(r.blob,r.name,r.pts)}catch(e){}};
+hot?.ready?hot.ready(boot):boot(hot?.data);document.fonts?.ready.then(()=>K&&draw());
+}
+</script></body></html>
