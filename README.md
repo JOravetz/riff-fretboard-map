@@ -33,7 +33,8 @@ The following table lists what the app shows and does:
 | Tab strip | Shows the tab with a moving cursor. To jump to a note, select it. |
 | Beat grid | Shows the part together with the cymbal, snare, and kick hits and the bar lines. Marks each start of the most repeated phrase. |
 | Playback | Plays the full band, one part with drums, one part alone, or no sound, at 25%, 50%, 75%, or 100% speed. Plays the whole song or one section, with optional looping. |
-| Recording sync | Plays an audio file that you own and moves the fretboard in time with it. |
+| Recording comparison | Compares the tab with an audio file that you own. Reports differences in tempo, tuning, and pitch, and lists the bars that agree least with the recording. |
+| Recording sync | Plays the recording and moves the fretboard in time with it. The comparison sets up the sync automatically. |
 | Statistics | Counts position shifts and lists the most used hand positions and notes in the section. |
 
 ## Quickstart
@@ -131,17 +132,32 @@ The following table describes the other controls:
 | **Number on each note** | Shows either the finger to use or the scale degree. |
 | Beat grid | To move through the song, drag the grid sideways. |
 
-### Play a real recording
+### Compare the tab with a recording
 
-Playback uses sampled instruments, so it's a practice track and doesn't sound like the original record. To hear the original, use an audio file that you own.
+Playback uses sampled instruments, so it's a practice track and doesn't sound like the original record. To hear the original and to check the tab against it, use an audio file of the song that you own, such as an MP3, M4A, or WAV file.
 
-To make the fretboard follow a recording, do the following:
+The app can't use a YouTube link. A web page can't read the audio of a video on another site, and YouTube's terms don't permit extracting it.
 
-1. Under **Play the real recording**, select **Choose an audio file**, and then choose the file.
-2. To move the fretboard to a note that you can recognize in the recording, such as the first note of a riff, select **Next note** until the fretboard shows that note.
-3. Start the recording in the audio player. When you hear the note, select **Match this note now**.
-4. Select **Play**. The app plays your recording, and the fretboard follows it.
-5. Optional: If the fretboard and the recording drift apart later in the song, repeat steps 2 and 3 at a later note.
+To compare the tab with a recording, do the following:
+
+1. Under **Compare with the real recording**, select **Choose an audio file**, and then choose the file.
+2. Select **Compare tab with recording**. The comparison takes a few seconds on a computer and longer on a phone.
+3. Review the report.
+4. To hear the recording while the fretboard follows it, select **Play**.
+5. Optional: If the fretboard runs ahead of or behind the sound, select **Fretboard is early** or **Fretboard is late**.
+
+The following table describes the report:
+
+| Part of the report | Description |
+| --- | --- |
+| Summary | The typical agreement per bar, where the tab's music starts and ends in the recording, the overall tempo difference, the recording's tuning in cents relative to standard pitch, and whether the recording sounds one or two semitones higher or lower than the tab. |
+| Agreement in each bar | A chart with one column for each bar. A taller column means better agreement. Bars that agree much less than the rest are red. To jump to a bar, select it in the chart. |
+| Bars to check by ear | Each red bar, with the notes that are in the tab but weak in the recording and the notes that are strong in the recording but missing from the tab. If the bar agrees better one or two semitones higher or lower, the report says so. |
+| Tempo by section | The tab's tempo and the recording's tempo in each section. |
+
+A low score identifies a bar to check by listening. It doesn't prove an error in the tab. Drums, vocals, and studio effects add pitches that the tab doesn't contain.
+
+If the comparison can't line up the recording, you can line it up yourself. Expand **Line up by hand instead**, and then follow the steps shown there.
 
 ### Troubleshoot missing sound
 
@@ -201,6 +217,7 @@ The following table describes each stage:
 | Play | The alphaTab player plays the score through the FluidR3 Mono sound bank. The app reads the player's position and moves the fretboard, the beat grid, and the tab cursor to match. |
 | Mix | The `applyHear` function balances the parts. In this sound bank, overdriven guitars are about 22 dB quieter than the drums, so the function raises the guitars and lowers the drums and bass. |
 | Finger | The `fingering` function assigns a finger to every fretted note. For details, see [Fingering model](#fingering-model). |
+| Compare | The `compare` function reduces the tab and the recording to the strength of the 12 pitch classes about 11 times a second. For the recording, the `audioChroma` function uses only spectral peaks, which removes most drum noise. The `align` function lines up the two sequences with dynamic time warping in two passes: the first pass finds the overall speed, and the second pass allows only gradual drift from it. The alignment gives the tempo of each section, and the agreement inside each bar gives the bar's score. |
 | Analyze | The `motif` function finds the most repeated phrase and where each repeat starts in the bar. The `handsOf` function lists hand positions. The `guessRoot` function estimates the root note. |
 | Draw | The app redraws the fretboard and the beat grid on every animation frame during playback. |
 | Store | The browser stores the last tab file and recording in IndexedDB. The app doesn't send them to a server. |
@@ -264,7 +281,12 @@ The following behavior is verified:
 
 - With one Guitar Pro 8 file that has six parts and 192 bars, every fretted note's pitch equals its string tuning plus its fret, and the computed song length matches the published length.
 - In desktop Chromium at a phone-sized window, playback speed, looping, section changes, single-note movement, tab selection, and the listening modes work.
-- With a synthetic recording, recording sync stays within about 11 milliseconds.
+- The comparison is verified with test recordings rendered from the tab with known changes:
+  - For a recording slowed by 3%, raised 24 cents, and delayed by 2 seconds, the report states 2.9% slower, 24 cents sharp, and a start at 0:02.
+  - For a recording that changes from 3% slow to 3% fast halfway through, each section's tempo is within about 1%, except for the section that contains the change.
+  - With four bars of the tab moved up a semitone, the report lists all four bars and states that each agrees better one semitone lower.
+  - For a recording lowered by a semitone, the report states that the recording sounds one semitone lower.
+  - The automatic sync stays within about 70 milliseconds.
 - On an iPhone, the app opens a file and plays it.
 
 The app has the following limitations:
@@ -274,7 +296,10 @@ The app has the following limitations:
 - The mix is tuned for the FluidR3 Mono sound bank and for overdriven and distortion guitars. Other instruments keep the levels from the tab file.
 - The vocal line plays on the instrument that the tab file assigns, which is often a wind instrument.
 - The first visit downloads about 16 MB.
-- The app doesn't align a recording automatically. You match notes by listening.
+- The comparison isn't tested with a commercial recording. A full mix scores lower than the test recordings.
+- The comparison checks which notes sound in each bar. It doesn't check fingering, bends, or single fast notes.
+- The comparison doesn't judge bars that have fewer than four notes, because long held notes give unreliable scores.
+- Against an exact copy of the tab's own audio, the comparison marks 1 of 190 bars in the test file as a poor match.
 
 ## Project layout
 

@@ -50,10 +50,14 @@ h1{font-size:32px}.file{display:inline-flex;align-items:center}.file input{posit
 <div class="grid"><canvas id="grid" role="img" aria-label="Beat grid: riff notes above the drums, with bar lines"></canvas></div>
 <div class="w"><div id="starts"></div>
 <style>.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 40px;padding-bottom:40px}.row{display:grid;grid-template-columns:112px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:6px 0}.row span:nth-child(2){background:var(--ctl);height:18px}.row i{display:block;height:100%;background:light-dark(#5a2f20,#d08a5c)}.row span:last-child{text-align:right}</style>
-<style>#recs{background:var(--ctl);padding:4px 16px 14px;margin:24px -16px}#recs h2{margin-top:18px}#recs button,#recs .file{background:var(--on);color:var(--onink)}#recs button:disabled{opacity:.45}#recs ol{margin:0 0 10px;padding-left:22px;max-width:68ch}audio{width:100%;margin:6px 0}</style>
-<section id="recs"><h2>Play the real recording</h2><p>Use an audio file you own. The fretboard follows it, and the file stays in this browser.</p><label class="file">Choose an audio file<input type="file" id="recf" accept="audio/*,.mp3,.m4a,.wav"></label>
-<div id="recbox" hidden><p id="recname" style="margin-top:12px;font-weight:600"></p><ol><li>Use Next note until the fretboard shows a note you will recognize, such as the first note of a riff.</li><li>Play the recording here and tap Match at the moment you hear that note.</li><li>Press the main Play button. It now plays your recording.</li></ol><audio id="audio" controls preload="auto"></audio>
-<div class="bar"><button id="match">Match this note now</button><button id="early">Fretboard is early</button><button id="late">Fretboard is late</button><button id="clear">Clear matches</button></div><p id="pts" role="status"></p></div></section>
+<style>#recs{background:var(--ctl);padding:4px 16px 14px;margin:24px -16px}#recs h2{margin-top:18px}#recs button,#recs .file{background:var(--on);color:var(--onink)}#recs button:disabled{opacity:.45}#recs ol{margin:8px 0 10px;padding-left:22px;max-width:68ch}#recs summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}#cmpout h3{font:600 18px Barlow,sans-serif;margin:16px 0 4px}#cmpout ul{margin:0;padding-left:20px;max-width:70ch}#cmpout li{margin:4px 0}#strip{display:flex;align-items:flex-end;height:72px;gap:1px;background:var(--bg);padding:4px;cursor:pointer}#strip i{flex:1;background:var(--ink);opacity:.45;min-height:2px}#strip i.bad{background:#e0431f;opacity:1}#strip i.na{opacity:.12}.diff{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid #0002;padding:8px 0}.diff button{min-width:64px}#cmpout table{border-collapse:collapse;width:100%;max-width:560px}#cmpout td,#cmpout th{text-align:left;padding:4px 10px 4px 0;font-weight:400}#cmpout th{font-weight:600}audio{width:100%;margin:6px 0}</style>
+<section id="recs"><h2>Compare with the real recording</h2><p>Choose an audio file of the song that you own. The app lines it up with the tab, reports where the two differ, and makes the fretboard follow the recording. The file stays in this browser.</p><p style="font-size:14px">A YouTube link can't be used here. A web page isn't allowed to read the sound of a YouTube video, so the comparison needs an audio file.</p><label class="file">Choose an audio file<input type="file" id="recf" accept="audio/*,.mp3,.m4a,.wav"></label>
+<div id="recbox" hidden><p id="recname" style="margin-top:12px;font-weight:600"></p>
+<div class="bar"><button id="cmp">Compare tab with recording</button></div><p id="cmpmsg" role="status"></p><div id="cmpout"></div>
+<audio id="audio" controls preload="auto"></audio>
+<div class="bar"><button id="early">Fretboard is early</button><button id="late">Fretboard is late</button></div><p id="pts" role="status"></p>
+<details><summary>Line up by hand instead</summary><ol><li>Use Next note until the fretboard shows a note you will recognize, such as the first note of a riff.</li><li>Play the recording here and tap Match at the moment you hear that note.</li><li>Press the main Play button. It now plays your recording.</li></ol>
+<div class="bar"><button id="match">Match this note now</button><button id="clear">Clear matches</button></div></details></div></section>
 <div class="two"><section><h2>Hand positions</h2><p id="shifts"></p><div id="pos"></div></section><section><h2>Most-used notes</h2><p>Share of picked notes in this section.</p><div id="use"></div></section></div><p style="font-size:14px;padding-bottom:24px">Playback and tab drawing: <a style="color:inherit" href="https://alphatab.net">alphaTab</a> (MPL 2.0). Sounds: FluidR3 Mono sound bank by Frank Wen and Michael Cowgill (MIT). Music font: Bravura (SIL OFL).</p></div>
 <script src="alphaTab.min.js"></script>
 <script>
@@ -233,16 +237,116 @@ function makeApi(){api=new AT.AlphaTabApi($('at'),{core:{scriptFile:here('alphaT
  api.beatMouseDown.on(b=>{if(!song||!b)return;const q=b.absolutePlaybackStart/960;if(q<A||q>=B){$('sec').value=0;pick(q)}else seek(q)});
  api.scoreLoaded.on(sc=>{const s=fromScore(sc),p=pend;pend=null;if(!s.tracks.some(t=>!t.drum&&t.tune.length&&t.notes.length)){$('msg').textContent='This file has no guitar or bass tab.';return}
   score=sc;shown=-1;load(s,p?.st);const ti=+$('track').value;shown=ti;if(ti)setTimeout(()=>api.renderTracks([sc.tracks[ti]]),0);
-  if(p?.buf){db('readwrite',x=>x.put(p.buf,'last')).catch(()=>{});if(rec.pts.length){rec.pts=[];$('hear').value='band';showPts()}}
+  if(p?.buf){db('readwrite',x=>x.put(p.buf,'last')).catch(()=>{});if(rec.pts.length){rec.pts=[];rec.auto=false;$('hear').value='band';showPts()}$('cmpout').replaceChildren();$('cmpmsg').textContent='';}
   $('msg').textContent=p?.demo?'Showing a short made-up riff. Open your own Guitar Pro file to replace it.':`${s.title}${s.artist?' by '+s.artist:''}, ${s.M.length} bars. The file stays in this browser and is not uploaded.`});
  api.error.on(e=>{if(pend&&!pend.demo){pend=null;$('msg').textContent='This file could not be read. Guitar Pro files (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML are supported.';if(!song){pend={demo:1};api.tex(DEMO)}}else console.warn(e)})}
-const showPts=()=>{$('pts').textContent=rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
-save=()=>db('readwrite',s=>s.put({pts:rec.pts,name:rec.name,blob:rec.blob},'rec')).catch(()=>{}),
-setRec=(b,n,p)=>{rec.blob=b;rec.name=n;rec.pts=p;el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
+const showPts=()=>{$('pts').textContent=rec.auto&&rec.pts.length?`Lined up automatically at ${rec.pts.length} points. If the fretboard runs ahead of or behind the sound, use the two buttons.`:rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
+save=()=>db('readwrite',s=>s.put({pts:rec.pts,name:rec.name,blob:rec.blob,auto:!!rec.auto},'rec')).catch(()=>{}),
+setRec=(b,n,p,auto)=>{rec.blob=b;rec.name=n;rec.pts=p;rec.auto=!!auto;$('cmpout').replaceChildren();$('cmpmsg').textContent='';el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
 $('recf').onchange=e=>{const f=e.target.files[0];if(f){stop();setRec(f,f.name,[]);save()}e.target.value=''};
-$('match').onclick=()=>{const t=el.currentTime,x=q2s(pos);el.pause();const keep=rec.pts.filter(p=>Math.abs(p.s-x)>.05&&(p.s-x)*(p.t-t)>0),lost=rec.pts.some(p=>Math.abs(p.s-x)>.05&&!keep.includes(p));rec.pts=[...keep,{t,s:x}].sort((a,b)=>a.t-b.t);showPts();if(lost)$('pts').textContent+=' An earlier match contradicted this one, so it was removed.';save();$('hear').value='rec'};
+$('match').onclick=()=>{const t=el.currentTime,x=q2s(pos);el.pause();if(rec.auto){rec.pts=[];rec.auto=false}const keep=rec.pts.filter(p=>Math.abs(p.s-x)>.05&&(p.s-x)*(p.t-t)>0),lost=rec.pts.some(p=>Math.abs(p.s-x)>.05&&!keep.includes(p));rec.pts=[...keep,{t,s:x}].sort((a,b)=>a.t-b.t);showPts();if(lost)$('pts').textContent+=' An earlier match contradicted this one, so it was removed.';save();$('hear').value='rec'};
 const nudge=d=>{rec.pts.forEach(p=>p.t+=d);showPts();save();if(play&&isRec())sync()};$('early').onclick=()=>nudge(.04);$('late').onclick=()=>nudge(-.04);
-$('clear').onclick=()=>{stop();rec.pts=[];$('hear').value='band';showPts();save()};
+$('clear').onclick=()=>{stop();rec.pts=[];rec.auto=false;$('hear').value='band';showPts();save()};
+/* ---- compare the tab with a recording ----
+   Both are reduced to the strength of the 12 pitch classes about 11 times a second. Dynamic time warping
+   lines the two sequences up. The warp gives the recording's tempo, and the agreement inside each bar
+   shows where the tab and the recording differ. Drums, vocals and distortion add pitches the tab lacks,
+   so a low score marks a bar worth checking by ear, not a proven error. */
+const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,pause=()=>new Promise(r=>setTimeout(r)),mmss=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const x=i+k,y=x+h,tr=re[y]*cr-im[y]*ci,ti=re[y]*ci+im[y]*cr;re[y]=re[x]-tr;im[y]=im[x]-ti;re[x]+=tr;im[x]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+const unit=(C,F)=>{const live=new Uint8Array(F);for(let f=0;f<F;f++){let e=0;for(let k=0;k<12;k++)e+=C[f*12+k]**2;if(e>0){e=Math.sqrt(e);for(let k=0;k<12;k++)C[f*12+k]/=e;live[f]=1}}return live};
+async function audioChroma(blob,say){const raw=await blob.arrayBuffer();let ab;
+ for(const rate of[11025,22050,44100,48000]){try{const c=new OAC(1,1,rate);ab=await new Promise((y,n)=>{const p=c.decodeAudioData(raw.slice(0),y,n);if(p&&p.catch)p.catch(n)});break}catch(e){}}
+ if(!ab)throw Error('This audio file could not be read. Try an MP3, M4A or WAV file.');
+ const k=Math.max(1,Math.round(ab.sampleRate/11025)),sr=ab.sampleRate/k,L=Math.floor(ab.length/k),x=new Float32Array(L),nc=ab.numberOfChannels;
+ for(let c=0;c<nc;c++){const d=ab.getChannelData(c);for(let i=0,p=0;i<L;i++){let v=0;for(let j=0;j<k;j++)v+=d[p++];x[i]+=v/(k*nc)}}
+ const N=4096,H=1024,F=Math.floor((L-N)/H)+1;if(F<100)throw Error('This recording is too short to compare.');
+ const win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N)),re=new Float32Array(N),im=new Float32Array(N),lo=Math.ceil(98*N/sr),hi=Math.min(N/2-2,Math.floor(2100*N/sr)),mag=new Float32Array(hi+2);
+ const spec=f=>{const o=f*H;for(let i=0;i<N;i++){re[i]=x[o+i]*win[i];im[i]=0}fft(re,im);let mx=0;for(let b=lo-1;b<=hi+1;b++){const v=mag[b]=Math.hypot(re[b],im[b]);if(v>mx)mx=v}return mx};
+ /* tuning: how far the recording's pitches sit from standard pitch, from its spectral peaks */
+ let cs=0,sn=0;for(let f=0;f<F;f+=4){const mx=spec(f);for(let b=lo;b<=hi;b++)if(mag[b]>.15*mx&&mag[b]>mag[b-1]&&mag[b]>=mag[b+1]){const d=.5*(mag[b-1]-mag[b+1])/(mag[b-1]-2*mag[b]+mag[b+1]||1),p=69+12*Math.log2((b+d)*sr/N/440),a=2*Math.PI*(p-Math.round(p));cs+=mag[b]*Math.cos(a);sn+=mag[b]*Math.sin(a)}if(f%600===0){say(.3*f/F);await pause()}}
+ const tune=Math.atan2(sn,cs)/(2*Math.PI),C=new Float32Array(F*12),E=new Float32Array(F),v12=new Float32Array(12);
+ /* pitch-class strength from spectral peaks only: tones make peaks, drum noise mostly does not */
+ for(let f=0;f<F;f++){const mx=spec(f);let e=0;for(let b=lo;b<=hi;b++){const m=mag[b];e+=m;if(m>.06*mx&&m>mag[b-1]&&m>=mag[b+1]){const d=.5*(mag[b-1]-mag[b+1])/(mag[b-1]-2*m+mag[b+1]||1),p=Math.round(69+12*Math.log2((b+d)*sr/N/440)-tune);C[f*12+((p%12)+12)%12]+=m}}
+  E[f]=e;v12.set(C.subarray(f*12,f*12+12));v12.sort();const fl=(v12[5]+v12[6])/2;for(let k=0;k<12;k++)C[f*12+k]=Math.max(0,C[f*12+k]-fl);if(f%200===0){say(.3+.7*f/F);await pause()}}
+ const med=Float32Array.from(E).sort()[F>>1];for(let f=0;f<F;f++)if(E[f]<.03*med)C.fill(0,f*12,f*12+12);
+ return{C,F,live:unit(C,F),dt:H/sr,mid:N/2/sr,tune,len:L/sr}}
+function tabChroma(dt,shift){const F=Math.ceil(q2s(song.end)/dt)+1,R=new Float32Array((F+4)*12);
+ for(const t of song.tracks){if(t.drum)continue;for(const n of t.notes){if(n.x)continue;const a=Math.floor(q2s(n.q)/dt),b=Math.max(a+1,Math.round(q2s(n.q+n.d)/dt)),p=((n.m+shift)%12+12)%12;
+  for(let f=a;f<b&&f<F;f++){const o=f*12;R[o+p]+=1;R[o+(p+7)%12]+=.3;R[o+(p+4)%12]+=.1;if(n.b>=1)R[o+(p+Math.round(n.b))%12]+=.4}}}
+ /* a recording frame spans four steps under a bell-shaped window, so the tab is blurred the same way */
+ const C=new Float32Array(F*12),w=[.146,.854,.854,.146];for(let f=0;f<F;f++)for(let k=0;k<4;k++){const o=(f+k)*12;for(let c=0;c<12;c++)C[f*12+c]+=w[k]*R[o+c]}
+ return{C,F,live:unit(C,F)}}
+/* each tab frame is matched to a recording frame; the recording may run from half to twice the tab's speed */
+async function align(T,N,A,M,lam,say){const back=new Uint8Array(N*M),INF=1e30;let p2=new Float32Array(M).fill(INF),p1=new Float32Array(M),cur=new Float32Array(M),c1=new Float32Array(M),c0=new Float32Array(M);
+ const row=(i,out)=>{const a=i*12;for(let j=0;j<M;j++){const b=j*12;let v=0;for(let k=0;k<12;k++)v+=T[a+k]*A[b+k];out[j]=1-v}};
+ row(0,c1);p1.set(c1);
+ for(let i=1;i<N;i++){row(i,c0);cur[0]=INF;for(let j=1;j<M;j++){const c=c0[j];let best=p1[j-1]+c,bp=0;
+   if(j>=2){const v=p1[j-2]+(c0[j-1]+c)/2+lam;if(v<best){best=v;bp=1}}
+   if(i>=2){const v=p2[j-1]+c1[j]+c+lam;if(v<best){best=v;bp=2}}
+   cur[j]=best;back[i*M+j]=bp}
+  let t=p2;p2=p1;p1=cur;cur=t;t=c1;c1=c0;c0=t;if(i%120===0){say(i/N);await pause()}}
+ let j=1,b=INF;for(let x=1;x<M;x++)if(p1[x]<b){b=p1[x];j=x}
+ const J=new Float32Array(N);let i=N-1;J[i]=j;while(i>0){const bp=back[i*M+j];if(bp===0){i--;j--}else if(bp===1){i--;j-=2}else{J[i-1]=j-.5;i-=2;j--}J[i]=j}
+ return J}
+async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').textContent=t},out=$('cmpout'),pct=p=>Math.round(p*100)+'%';
+ const add=(p,tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
+ $('cmp').disabled=true;stop();out.replaceChildren();
+ try{say('Reading the recording…');await pause();
+  const a=await audioChroma(rec.blob,p=>say(`Measuring pitches in the recording… ${pct(p)}`));let shift=0,t=tabChroma(a.dt,0);
+  if(a.F<t.F/1.9)throw Error('The recording is much shorter than the tab, so the two cannot be lined up.');
+  let J=await align(t.C,t.F,a.C,a.F,0,p=>say(`Lining up the recording with the tab, pass 1 of 2… ${pct(p)}`));
+  /* agreement between tab frames i0..i1 and their matched recording frames, with the tab moved by sh semitones */
+  const agree=(i0,i1,sh,tv,av)=>{let v=0,n=0;for(let i=i0;i<i1&&i<t.F;i++){if(!t.live[i])continue;const j=Math.min(a.F-1,Math.round(J[i]));for(let k=0;k<12;k++){const x=t.C[i*12+k],y=a.C[j*12+(k+sh+12)%12];v+=x*y;if(tv){tv[k]+=x*x;av[k]+=a.C[j*12+k]**2}}n++}return n>1?v/n:null};
+  const byShift=[-2,-1,0,1,2].map(sh=>+agree(0,t.F,sh).toFixed(3));let bs=0,bv=agree(0,t.F,0);for(const sh of[-2,-1,1,2]){const v=agree(0,t.F,sh);if(v>bv+.08){bv=v;bs=sh}}
+  shift=bs;
+  /* recording frames per tab frame over the whole song, from the median of many long-span slopes */
+  const slope=()=>{const ix=[];for(let i=0;i<t.F;i++)if(t.live[i])ix.push(i);const K=60,pt=Array.from({length:K},(_,k)=>ix[Math.floor(k*(ix.length-1)/(K-1))]),sl=[];for(let x=0;x<K;x++)for(let y=x+15;y<K;y++)if(pt[y]>pt[x])sl.push((J[pt[y]]-J[pt[x]])/(pt[y]-pt[x]));sl.sort((p,q)=>p-q);return sl[sl.length>>1]||1};
+  /* pass 2: stretch the tab to the recording's overall speed, then allow only gradual drift from it */
+  const dt=a.dt*Math.min(1.8,Math.max(.55,1/slope()));t=tabChroma(dt,shift);J=await align(t.C,t.F,a.C,a.F,1,p=>say(`Lining up the recording with the tab, pass 2 of 2… ${pct(p)}`));
+  const fr=q=>Math.floor(q2s(q)/dt),
+  /* smoothed position in the recording, in seconds, for a tab time in seconds */
+  at=sT=>{const x=sT/dt,c=Math.round(x),i0=Math.max(0,c-10),i1=Math.min(t.F-1,c+10);let n=0,sx=0,sy=0,sxx=0,sxy=0;for(let i=i0;i<=i1;i++){n++;sx+=i;sy+=J[i];sxx+=i*i;sxy+=i*J[i]}const b=(n*sxy-sx*sy)/(n*sxx-sx*sx||1);return((sy-b*sx)/n+b*x)*a.dt};
+  const starts=new Uint16Array(song.M.length);for(const tk of song.tracks)if(!tk.drum)for(const n of tk.notes)if(!n.x)starts[barAt(n.q)]++;
+  const bars=song.M.map((m,b)=>{const tv=new Float32Array(12),av=new Float32Array(12),i0=fr(m.q),i1=fr(m.q+m.len),v=agree(i0,i1,0,tv,av);return{b,v,tv,av,i0,i1,few:starts[b]<4}}),ok=bars.filter(x=>x.v!=null);
+  if(ok.length<4)throw Error('This tab has too few pitched notes to compare.');
+  const srt=ok.map(x=>x.v).sort((x,y)=>x-y),med=srt[srt.length>>1],mad=ok.map(x=>Math.abs(x.v-med)).sort((x,y)=>x-y)[ok.length>>1],cut=Math.min(med-.12,med-3*1.4826*mad);
+  const bad=ok.filter(x=>x.v<cut&&!x.few).sort((x,y)=>x.v-y.v),first=ok[0],last=ok.at(-1),s0=q2s(song.M[first.b].q),s1=q2s(song.M[last.b].q+song.M[last.b].len),t0=at(s0),t1=at(s1),ratio=(s1-s0)/(t1-t0);
+  /* sync points every second bar, so the fretboard follows the recording */
+  const pts=[];for(const x of ok){if((x.b-first.b)%2)continue;const sT=q2s(song.M[x.b].q),tA=at(sT),l=pts.at(-1);if(tA>=0&&(!l||tA>l.t+.2&&sT>l.s+.2))pts.push({t:tA,s:sT})}
+  if(pts.length>1){rec.pts=pts;rec.auto=true;showPts();save();$('hear').value='rec'}
+  /* ---- report ---- */
+  const sum=add(out,'ul'),weak=med<.45||byShift[shift+2]<1.5*Math.max(...byShift.filter((_,i)=>i!==shift+2));add(out.insertBefore(document.createElement('h3'),sum),'span','Summary');
+  if(weak)add(sum,'li',`Overall agreement is low (${pct(med)}). Check that this is the same song and the same version, studio or live, as the tab. The results below may not be reliable.`);
+  else add(sum,'li',`Typical agreement per bar: ${pct(med)}. Scores are relative, so compare bars with each other. A full band never reaches 100%.`);
+  add(sum,'li',`The tab's music runs from ${mmss(t0)} to ${mmss(t1)} in the recording, which is ${mmss(a.len)} long. The tab is ${mmss(q2s(song.end))} long.`);
+  const tp=(ratio-1)*100;add(sum,'li',Math.abs(tp)<.5?'Tempo: the recording matches the tab’s tempo overall (within 0.5%).':`Tempo: the recording runs ${Math.abs(tp).toFixed(1)}% ${tp>0?'faster':'slower'} than the tab’s tempo marks overall.`);
+  const ct=Math.round(a.tune*100);add(sum,'li',Math.abs(ct)<10?'Tuning: the recording is at standard pitch (within 10 cents).':`Tuning: the recording is about ${Math.abs(ct)} cents ${ct>0?'sharp':'flat'} of standard pitch. Tune your guitar to the recording to play along.`);
+  if(shift)add(sum,'li',`Pitch: the recording sounds ${Math.abs(shift)} semitone${Math.abs(shift)>1?'s':''} ${shift>0?'higher':'lower'} than the tab. The band may have tuned ${shift>0?'up':'down'}, or the tab is written in another key.`);
+  add(sum,'li',(bad.length?`${bad.length} of ${ok.length} bars agree much less than the rest.`:`No bar stands out as a poor match among the ${ok.length} bars with pitched notes.`)+' Bars with fewer than four notes are not judged, because long held notes give unreliable scores.');
+  add(out,'h3','Agreement in each bar');add(out,'p','Taller is better. Red bars agree much less than the rest. Tap the chart to jump to a bar.').style.fontSize='14px';
+  const strip=add(out,'div');strip.id='strip';for(const x of bars){const e=add(strip,'i',null,x.v==null?'na':x.v<cut&&!x.few?'bad':'');e.style.height=x.v==null?'2px':Math.max(4,x.v*100)+'%';e.title=`Bar ${x.b+1}`}
+  const jump=b=>{stop();$('sec').value=0;pick(song.M[b].q);$('neck').scrollIntoView({block:'center',behavior:'smooth'})};
+  strip.onclick=e=>{const r=strip.getBoundingClientRect();jump(Math.min(bars.length-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*bars.length))))};
+  if(bad.length){add(out,'h3','Bars to check by ear');const nm=l=>l.map(k=>N[k]).join(', ');
+   for(const x of bad.slice(0,12)){const row=add(out,'div',null,'diff'),ts=x.tv.reduce((p,c)=>p+c,0)||1,as=x.av.reduce((p,c)=>p+c,0)||1,miss=[],extra=[];
+    for(let k=0;k<12;k++){const tb=x.tv[k]/ts,au=x.av[(k+shift+12)%12]/as;if(tb>=.12&&au<.4*tb)miss.push(k);if(au>=.12&&tb<.03)extra.push(k)}
+    let hint='';for(const sh of[-2,-1,1,2]){const v=agree(x.i0,x.i1,sh);if(v!=null&&v>x.v+.25&&v>med-.15)hint=` The bar agrees better (${pct(v)}) if its notes are ${Math.abs(sh)} semitone${Math.abs(sh)>1?'s':''} ${sh>0?'higher':'lower'}.`}
+    const sc=sec?.slice(1).find(s=>x.b>=s.bar&&x.b<s.to);
+    add(row,'span',`Bar ${x.b+1}${sc?` (${sc.name})`:''}: ${pct(x.v)} agreement.${miss.length?` In the tab but weak in the recording: ${nm(miss)}.`:''}${extra.length?` Strong in the recording but not in the tab: ${nm(extra)}.`:''}${hint}`);
+    add(row,'button','Go').onclick=()=>jump(x.b)}
+   if(bad.length>12)add(out,'p',`${bad.length-12} more bars are marked red in the chart.`)}
+  /* tempo by section */
+  const parts=sec.length>1?sec.slice(1):Array.from({length:Math.ceil(song.M.length/16)},(_,i)=>({name:`Bars ${i*16+1}–${Math.min(song.M.length,i*16+16)}`,bar:i*16,to:Math.min(song.M.length,i*16+16)})),rows=[];
+  for(const p of parts){const lv=ok.filter(x=>x.b>=p.bar&&x.b<p.to);if(lv.length<2)continue;const qa=song.M[lv[0].b].q,e=song.M[lv.at(-1).b],qb=e.q+e.len,sa=q2s(qa),sb=q2s(qb);if(sb-sa<4)continue;const ta=at(sa),tb=at(sb);rows.push([p.name,(qb-qa)/(sb-sa)*60,(qb-qa)/(tb-ta)*60])}
+  if(rows.length){add(out,'h3','Tempo by section');const tb=add(add(out,'div',null,'scroll'),'table'),h=add(tb,'tr');for(const c of['Section','Tab','Recording','Difference'])add(h,'th',c);
+   for(const[n,x,y]of rows){const tr=add(tb,'tr'),d=(y/x-1)*100;add(tr,'td',n);add(tr,'td',x.toFixed(0)+' bpm');add(tr,'td',y.toFixed(0)+' bpm');add(tr,'td',(d>0?'+':'')+d.toFixed(1)+'%')}}
+  say(pts.length>1?'Done. Press Play to hear the recording with the fretboard following it.':'Done.');
+  compare.last={byShift,bars:bars.map(x=>x.v==null?null:+x.v.toFixed(2)),med,mad,cut,shift,tune:a.tune,ratio,t0,t1,bad:bad.map(x=>[x.b+1,+x.v.toFixed(2)]),pts:pts.length,at}
+ }catch(e){say(e.message||'The comparison failed.')}
+ $('cmp').disabled=false}
+$('cmp').onclick=compare;
 $('play').onclick=()=>play?stop():start();
 const step=d=>{if(!song)return;stop();const u=[...new Set(ns.map(n=>n.q))],q=d>0?u.find(q=>q>pos+1e-4):u.findLast(q=>q<pos-1e-4);if(q!=null)seek(q)};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
@@ -261,7 +365,7 @@ new ResizeObserver(()=>{if(song&&K&&$('neck').parentElement.clientWidth!==size.w
 const hot=window.claude?.hot;hot?.snapshot?.(()=>state());
 const boot=async d=>{makeApi();label();let b=null;try{b=await db('readonly',s=>s.get('last'))}catch(e){}
  if(b)openBuf(b,d&&'root'in d?d:null,false);else{pend={demo:1};api.tex(DEMO)}
- try{const r=await db('readonly',s=>s.get('rec'));if(r?.blob)setRec(r.blob,r.name,r.pts)}catch(e){}};
+ try{const r=await db('readonly',s=>s.get('rec'));if(r?.blob)setRec(r.blob,r.name,r.pts,r.auto)}catch(e){}};
 hot?.ready?hot.ready(boot):boot(hot?.data);document.fonts?.ready.then(()=>K&&draw());
 }
 </script></body></html>
