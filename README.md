@@ -68,13 +68,13 @@ The app does not include any songs and does not download tabs. You supply the fi
 
 ### Example: downloading a Guitar Pro file from a tab site
 
-Most large tab sites follow the same pattern. The steps below name [Ultimate Guitar](https://www.ultimate-guitar.com), where the test file for this project was downloaded on an iPhone with a free account in December 2026. Sites change, so treat button names as a guide.
+Most large tab sites follow the same pattern. The steps below use [Ultimate Guitar](https://www.ultimate-guitar.com) as the example and were verified with a free account in December 2026. Sites change, so treat button names as a guide.
 
 1. Search the site for the song and artist.
 2. Choose a version whose type is **Guitar Pro**. Skip versions marked **Official** or **Pro**, which usually belong to a paid plan. Prefer the version with the most ratings.
 3. Log in. A free account was enough.
 4. Close any paid-plan offer without choosing a plan.
-5. Scroll to the bottom of the tablature. The download button is there. On Ultimate Guitar it is **Download (gp)**, just above **Rating**. This is where it appeared in an iPhone browser.
+5. Scroll to the bottom of the tablature. The download button is there. On Ultimate Guitar it is **Download (gp)**, just above **Rating**.
 6. If you cannot find the button, switch to the desktop version of the page and look in the same place.
 7. Open the downloaded file in this app with **Open a tab file**.
 
@@ -94,9 +94,9 @@ Keep tab files and recordings out of the repository. The `.gitignore` file exclu
 
 ## Comparing with Soundslice
 
-[Soundslice](https://www.soundslice.com) is a commercial tab player with its own fretboard view. Opening the same file there gives you a reference. During this project it settled a key question: Soundslice's built-in instruments sounded like the song and this app did not, which showed the fault was in this app's sound engine and not in the tab file.
+[Soundslice](https://www.soundslice.com) is a commercial tab player with its own fretboard view. Opening the same file there gives you a reference. If both players sound wrong, the tab file is at fault. If only this app sounds wrong, the fault is in this app.
 
-These steps worked with a free account in December 2026, on an iPhone. Menus may change.
+These steps were verified with a free account in December 2026. Menus may change.
 
 1. Create a free account at soundslice.com.
 2. Import the same Guitar Pro file. Upload the Guitar Pro file itself, not a MusicXML export.
@@ -113,7 +113,7 @@ If something looks wrong:
 - **The fretboard stays empty at the start** when the chosen part rests or plays only muted notes in the opening bars. Move further into the song.
 - **No sound on a phone:** on an iPhone, turn off Silent mode. On any phone, turn up the media volume and check that sound is not going to a Bluetooth device.
 
-To hear the real recording in Soundslice, attach a YouTube video of the song and tap along on the downbeats to sync it. At the time of writing, the free plan included Guitar Pro import and YouTube sync, while MP3 upload and automatic syncing were paid. Check the [plans page](https://www.soundslice.com/plans/) for current terms.
+To hear the real recording in Soundslice, attach a YouTube video of the song and tap along on the downbeats to sync it. As of December 2026 the free plan included Guitar Pro import and YouTube sync, while MP3 upload and automatic syncing were paid. Check the [plans page](https://www.soundslice.com/plans/) for current terms.
 
 **What to compare**
 
@@ -188,16 +188,16 @@ The tab's strings and frets are kept as written. The app only chooses which fing
 
 Chords are checked for a playable shape: a higher finger never sits on a lower fret, and a barre is rejected if an open string or a lower fret must sound between its strings.
 
-These numbers are starting values chosen by reasoning, not measured from players. Adjust them in `shapes` and `fingering` to suit your hand. For example, raise the little-finger cost to get more three-finger blues fingering.
+These numbers are starting values, not measurements from players. Adjust them in `shapes` and `fingering` to suit your hand. For example, raise the little-finger cost to get more three-finger blues fingering.
 
 ## Best practices
 
-These came out of building the app, including several approaches that failed first.
+Guidelines for extending the app or building something similar.
 
 **Sound**
 
-- Use a proven playback engine and a recorded sound bank. Two hand-written sound generators were tried first (computed string tones, then a small set of samples). Both produced correct pitches and timing but did not sound like a band.
-- Measure the mix. Do not assume a sound bank is balanced. Rendering each part alone and comparing levels showed the guitars about 22 dB under the drums.
+- Use a proven playback engine and a recorded sound bank. Hand-written tone generators and small sample sets can produce correct pitches and timing and still not sound like a band.
+- Measure the mix. Do not assume a sound bank is balanced. Render each part alone and compare levels. In FluidR3 Mono the overdriven guitars sit about 22 dB under the drums.
 - Treat sampled playback as a practice track. Only the real recording sounds like the record, so offer a way to follow a recording the person owns.
 
 **Data**
@@ -209,7 +209,7 @@ These came out of building the app, including several approaches that failed fir
 
 **Defaults and wording**
 
-- Open on the whole song from bar 1 with looping off. An earlier version opened on one looping section, which looked like a fault.
+- Open on the whole song from bar 1 with looping off. A page that opens on one looping section looks broken.
 - Say plainly what is computed advice. The fingering, hand positions and root note are worked out by the app, not taken from the transcriber or the original player.
 - State what analysis depends on. Where a riff starts "in the bar" depends on how the transcriber drew the bar lines.
 
@@ -217,7 +217,7 @@ These came out of building the app, including several approaches that failed fir
 
 - Check results against known facts: every note's pitch against its string and fret, and the song's length against the published length.
 - Test on the real device. Desktop browsers at phone size do not show problems such as a phone's silent setting muting web audio.
-- When someone reports that it "does not work", find out which part and in what way (no sound, wrong notes, wrong tone, stops early) before changing anything.
+- Triage reports of "it does not work" by symptom (no sound, wrong notes, wrong tone, stops early) before changing code.
 
 ## Testing and known limits
 
@@ -226,11 +226,11 @@ These came out of building the app, including several approaches that failed fir
 - One Guitar Pro 8 file with six parts and 192 bars: every fretted note's pitch equals its string tuning plus fret, and the computed length matches the published length of the song.
 - Playback speed, looping, section changes, stepping, tapping the tab and the four listening modes, in desktop Chromium at phone size.
 - Recording sync held within about 11 ms in a test with a synthetic recording.
-- The app has also been used on an iPhone with the listed file.
+- The app runs in Safari on iPhone, including file opening and playback.
 
 **Limits**
 
-- Fingering was reviewed by reading the output, not by playing it.
+- Fingering output has been reviewed on paper but not validated by players.
 - Files with repeats or alternate endings are supported in code but not tested.
 - Mix levels are tuned for this sound bank and for overdriven and distortion guitars. Other instruments keep the levels from the tab file.
 - The vocal line plays on whatever instrument the tab file assigns, often a wind instrument.
