@@ -57,6 +57,14 @@ To serve the app from your computer, do the following:
 
 2. In a browser, go to `http://localhost:8000`.
 
+If you have [just](https://just.systems) installed, you can replace the web server command and step 2 with one command. In the repository folder, run the following:
+
+```bash
+just riff
+```
+
+The recipe starts the web server on port 8737 and opens the app in your browser. To stop the server, press **Ctrl+C**. To use a different port, add the port number, for example `just riff 8738`.
+
 ### Host the app with GitHub Pages
 
 To publish the app at a web address, do the following:
@@ -313,6 +321,7 @@ The following table describes the files in the repository:
 | `font/Bravura.woff2` | The music font that alphaTab uses |
 | `licenses/` | License texts for the bundled components |
 | `docs/screenshot.png` | The screenshot in this document |
+| `justfile` | The `just riff` recipe, which starts the app on your computer |
 
 The page loads its text fonts from Google Fonts. If the fonts aren't available, the page uses system fonts.
 
