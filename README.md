@@ -73,14 +73,14 @@ Most large tab sites follow the same pattern. The steps below name [Ultimate Gui
 1. Search the site for the song and artist.
 2. Choose a version whose type is **Guitar Pro**. Skip versions marked **Official** or **Pro**, which usually belong to a paid plan. Prefer the version with the most ratings.
 3. Log in. A free account was enough.
-4. Use the desktop version of the page. Phone layouts often hide the download button.
-5. Close any paid-plan offer without choosing a plan.
-6. Find the download button near the tab player. On Ultimate Guitar it is **Download (gp)**, below the player and above **Rating**.
+4. Close any paid-plan offer without choosing a plan.
+5. Scroll to the bottom of the tablature. The download button is there. On Ultimate Guitar it is **Download (gp)**, just above **Rating**. This is where it appeared in an iPhone browser.
+6. If you cannot find the button, switch to the desktop version of the page and look in the same place.
 7. Open the downloaded file in this app with **Open a tab file**.
 
 Device notes:
 
-| Device | Desktop version of the page | Where the file goes |
+| Device | Desktop version of the page, if needed | Where the file goes |
 | --- | --- | --- |
 | Computer | Already shown | The browser's **Downloads** folder |
 | iPhone or iPad (Safari) | Tap the icon at the left end of the address bar, then **Request Desktop Website** | The **Files** app, under **Downloads** |
