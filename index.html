@@ -37,9 +37,10 @@ h1{font-size:32px}.file{display:inline-flex;align-items:center}.file input{posit
 </style>
 <div class="bar"><button id="play" class="on">Play</button><button id="prev">Previous note</button><button id="next">Next note</button><button id="loop" aria-pressed="false">Loop</button></div>
 <div class="sel"><label>Part<select id="track"></select></label><label>Section<select id="sec"></select></label>
-<label>Hear<select id="hear"><option value="band">Full band</option><option value="drums">This part and drums</option><option value="part">This part only</option><option value="off">No sound</option><option value="rec" disabled>My recording</option></select></label>
+<label>Hear<select id="hear"><option value="band">Full band</option><option value="drums">This part and drums</option><option value="part">This part only</option><option value="off">No sound</option><option value="rec" disabled>My recording</option><option value="inv" disabled>Inverted result</option></select></label>
 <label>Speed<select id="spd"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>100%</option></select></label>
 <label>Colors measured from<select id="root"></select></label><label>Number on each note<select id="num"><option value="fg">Finger to use</option><option value="deg">Scale degree</option></select></label></div>
+<p id="invmsg" role="status" style="margin-top:10px"></p>
 <div id="key"></div><p style="font-size:14px;margin:8px 0 0">Fingers: 1 index, 2 middle, 3 ring, 4 little, 0 open string. They are worked out by this page for least hand movement; the tab file has none.</p>
 <p style="font-size:14px;margin-top:12px">No sound on an iPhone? Turn off Silent mode and turn the volume up.</p>
 <h2>Tab</h2><p>Tap a note to jump to it.</p></div>
@@ -231,7 +232,8 @@ function grid(){const{g,w,h}=G,p=PX(),x0=w*.3,x=q=>x0+(q-pos)*p,q0=pos-x0/p-1,q1
 /* ---- sound and timing: alphaTab's player with a General MIDI sound bank ---- */
 const AT=window.alphaTab,here=f=>new URL(f,document.baseURI).href;
 let api,score,anchor={q:0,w:0},sf=0,mb=0,shown=-1,pend=null,busy=false;
-const mode=()=>$('hear').value,isRec=()=>mode()==='rec'&&rec.pts.length;
+/* the inverted result is kept for each measured part, and the part that is shown is the one that plays */
+const mode=()=>$('hear').value,invUrl=()=>rec.inv?.get(+$('track').value),isRec=()=>(mode()==='rec'||mode()==='inv'&&invUrl())&&rec.pts.length;
 /* a person's own recording, tied to the tab at matched points */
 const rec={pts:[],name:''},el=$('audio'),slope=(p,i)=>(p[i+1].s-p[i].s)/(p[i+1].t-p[i].t);
 const t2s=t=>{const p=rec.pts,i=p.findLastIndex(x=>x.t<=t);return i<0?p[0].s+(t-p[0].t):i===p.length-1?p[i].s+(t-p[i].t):p[i].s+(t-p[i].t)*slope(p,i)},
@@ -242,9 +244,9 @@ qOf=t=>{if(!song.rep||!api.tickCache)return t/960;const m=api.tickCache.masterBa
 label=()=>{$('play').textContent=play?'Pause':isRec()||ready()?'Play':sf<.98?`Loading sounds ${mb.toFixed(1)} of 13.9 MB`:'Preparing sounds'},
 sync=()=>{if(isRec())el.currentTime=Math.max(0,s2t(q2s(pos)))};
 /* this sound bank's overdriven guitars are far quieter than its drums (about 22 dB, measured), so applyHear evens out the mix */
-function applyHear(){if(!api||!score)return;const m=mode(),all=score.tracks,ti=+$('track').value;try{api.masterVolume=m==='off'||m==='rec'?0:1.2;for(const t of all){const p=t.playbackInfo.program;api.changeTrackVolume([t],t.staves[0].isPercussion?.6:p>=29&&p<=31?4.5:p>=32&&p<=39?.8:1)}api.changeTrackSolo(all,false);if(m==='part')api.changeTrackSolo([all[ti]],true);if(m==='drums')api.changeTrackSolo(all.filter((t,i)=>i===ti||t.staves[0].isPercussion),true)}catch(e){}}
+function applyHear(){if(!api||!score)return;const m=mode(),all=score.tracks,ti=+$('track').value;try{api.masterVolume=m==='off'||m==='rec'||m==='inv'?0:1.2;for(const t of all){const p=t.playbackInfo.program;api.changeTrackVolume([t],t.staves[0].isPercussion?.6:p>=29&&p<=31?4.5:p>=32&&p<=39?.8:1)}api.changeTrackSolo(all,false);if(m==='part')api.changeTrackSolo([all[ti]],true);if(m==='drums')api.changeTrackSolo(all.filter((t,i)=>i===ti||t.staves[0].isPercussion),true)}catch(e){}}
 function applyRange(){if(!ready())return;try{api.isLooping=loop;api.playbackRange=+$('sec').value?{startTick:tickOf(A),endTick:tickOf(B)}:null}catch(e){}}
-async function start(){if(!song)return;if(isRec()){try{api.pause()}catch(e){}if(pos>=B-.01)pos=A;play=true;label();el.playbackRate=+$('spd').value;el.preservesPitch=el.webkitPreservesPitch=true;sync();try{await el.play()}catch(e){return stop()}return requestAnimationFrame(tick)}
+async function start(){if(!song)return;if(mode()==='inv'&&!isRec()){invNote();return}if(isRec()){try{api.pause()}catch(e){}if(pos>=B-.01)pos=A;play=true;label();el.playbackRate=+$('spd').value;el.preservesPitch=el.webkitPreservesPitch=true;sync();try{await el.play()}catch(e){return stop()}return requestAnimationFrame(tick)}
  el.pause();if(!ready())return;if(pos>=B-.01)pos=A;applyHear();applyRange();api.playbackSpeed=+$('spd').value;api.tickPosition=tickOf(pos);api.play()}
 function stop(){el.pause();try{api?.pause()}catch(e){}play=false;label()}
 function seek(q){pos=Math.min(Math.max(q,A),B-.001);anchor={q:pos,w:performance.now()};if(isRec()){if(play)sync()}else if(ready())try{api.tickPosition=tickOf(pos)}catch(e){}if(K)draw()}
@@ -269,9 +271,16 @@ function makeApi(){api=new AT.AlphaTabApi($('at'),{core:{scriptFile:here('alphaT
   if(p?.buf){db('readwrite',x=>x.put(p.buf,'last')).catch(()=>{});if(rec.pts.length){rec.pts=[];rec.auto=false;$('hear').value='band';showPts()}$('cmpout').replaceChildren();$('cmpmsg').textContent='';}
   $('msg').textContent=p?.demo?'Showing a short made-up riff. Open your own Guitar Pro file to replace it.':`${s.title}${s.artist?' by '+s.artist:''}, ${s.M.length} bars. The file stays in this browser and is not uploaded.`});
  api.error.on(e=>{if(pend&&!pend.demo){pend=null;$('msg').textContent='This file could not be read. Guitar Pro files (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML are supported.';if(!song){pend={demo:1};api.tex(DEMO)}}else console.warn(e)})}
-const showPts=()=>{$('pts').textContent=rec.auto&&rec.pts.length?`Lined up automatically at ${rec.pts.length} points. If the fretboard runs ahead of or behind the sound, use the two buttons.`:rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
+const showPts=()=>{$('pts').textContent=rec.auto&&rec.pts.length?`Lined up automatically at ${rec.pts.length} points. If the fretboard runs ahead of or behind the sound, use the two buttons.`:rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;$('hear').querySelector('[value=inv]').disabled=!rec.pts.length||!rec.inv?.size;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
 save=()=>db('readwrite',s=>s.put({pts:rec.pts,name:rec.name,blob:rec.blob,auto:!!rec.auto},'rec')).catch(()=>{}),
-setRec=(b,n,p,auto)=>{rec.blob=b;rec.name=n;rec.pts=p;rec.auto=!!auto;$('cmpout').replaceChildren();$('cmpmsg').textContent='';el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
+/* the inverted result is a second sound on the recording's own time line, so the same sync serves both */
+dropInv=()=>{for(const u of rec.inv?.values()||[])URL.revokeObjectURL(u);rec.inv=new Map;if($('hear').value==='inv')$('hear').value='band';invNote()},
+srcFor=()=>{const u=mode()==='inv'&&invUrl()||rec.url;if(u&&el.src!==u)el.src=u},
+/* says so when the part that is shown has no inverted result yet, and offers to measure it */
+invNote=()=>{const box=$('invmsg');box.replaceChildren();if(mode()!=='inv'||invUrl()||!song)return;const name=$('track').selectedOptions[0]?.text||'this part',have=[...rec.inv.keys()].map(i=>song.tracks[i].name);
+ box.append(`The inverted result ${have.length?'has '+have.join(' and ')+' so far, and not '+name:'has not been made for '+name}. `);const b=document.createElement('button');b.textContent=`Measure ${name} now`;b.className='on';
+ b.onclick=async()=>{for(const x of $('partbtns').children)if(x.dataset.i===$('track').value){partsSet=true;markPart(x,true)}box.textContent=`Measuring ${name}. This takes a few seconds…`;await compare();if(invUrl()){$('hear').value='inv';$('hear').onchange()}else{$('hear').value='inv';invNote();box.prepend(`${name} could not be measured in this recording. `)}};box.append(b)},
+setRec=(b,n,p,auto)=>{rec.blob=b;rec.name=n;rec.pts=p;rec.auto=!!auto;$('cmpout').replaceChildren();$('cmpmsg').textContent='';dropInv();rec.url=el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
 $('recf').onchange=e=>{const f=e.target.files[0];if(f){stop();setRec(f,f.name,[]);save()}e.target.value=''};
 $('match').onclick=()=>{const t=el.currentTime,x=q2s(pos);el.pause();if(rec.auto){rec.pts=[];rec.auto=false}const keep=rec.pts.filter(p=>Math.abs(p.s-x)>.05&&(p.s-x)*(p.t-t)>0),lost=rec.pts.some(p=>Math.abs(p.s-x)>.05&&!keep.includes(p));rec.pts=[...keep,{t,s:x}].sort((a,b)=>a.t-b.t);showPts();if(lost)$('pts').textContent+=' An earlier match contradicted this one, so it was removed.';save();$('hear').value='rec'};
 const nudge=d=>{rec.pts.forEach(p=>p.t+=d);showPts();save();if(play&&isRec())sync()};$('early').onclick=()=>nudge(.04);$('late').onclick=()=>nudge(-.04);
@@ -530,11 +539,26 @@ async function fwi(a,at,parts,opt,ui){const{add,out,say}=ui,sr=a.sr,Tr=.06,evs=[
  /* for each attack: its fitted onset, its loudness, how much of the sound around it the model explains, and the
     uncertainty of its onset from the curvature of the misfit and the size of the residual */
  for(const E of evs){let r2=0,dd=0,c=0;const hd=E.h;for(const N of E.ns){const ka=Math.max(0,Math.ceil(S.k(E.tau-Lw))),kb=Math.min(nt-1,Math.floor(S.k(E.tau+Lw)));for(let k=ka;k<=kb;k++)for(let j=0;j<N.np;j++){const x=k*nb+N.pb[j],r=M[x]-D[x];r2+=r*r;dd+=D[x]*D[x];c++}}
-  E.e.fw={tau:E.tau,A:Math.sqrt(E.ns.reduce((p,N)=>p+N.A*N.A,0)),r2:dd>0?1-r2/dd:0,sig:c&&hd>0?Math.sqrt(r2/c/hd):1,edge:Math.abs(E.tau-E.t0)>.079}}
+  for(const N of E.ns)N.n.fr=N.r;E.e.fw={tau:E.tau,A:Math.sqrt(E.ns.reduce((p,N)=>p+N.A*N.A,0)),r2:dd>0?1-r2/dd:0,sig:c&&hd>0?Math.sqrt(r2/c/hd):1,edge:Math.abs(E.tau-E.t0)>.079}}
  }
  const ul=add(out,'ul');for(const[i,s]of res.scales.entries())add(ul,'li',`Scale ${i+1}, with a ${s.ms} ms analysis window: the misfit fell from 100% to ${Math.round(100*s.end)}% in ${s.iters} iterations.`);
  add(ul,'li',`It stopped because ${res.why}. The model explains ${Math.round(100*(1-2*res.J/res.d2))}% of the energy in the frequency bands of these notes.`);
  const rs=notes.map(N=>N.r).sort((x,y)=>x-y);return{hist,scales:res.scales,iters:hist.length-res.scales.length,why:res.why,Td:[1/rs[rs.length>>1]]}}
+/* ---- the inverted result as sound ----
+   Every note of the measured parts is played at its fitted onset and loudness, at the recording's pitch. After a joint
+   inversion, the fitted tone of each pitch and the fitted decay of each note are used as well. A note that could not be
+   measured is played on the pulse at the typical loudness, so the part stays complete. */
+function renderInverted(a,at,sts){const sr=22050,len=Math.ceil(a.len*sr)+sr,y=new Float32Array(len);let count=0;
+ for(const st of sts){const next=new Map();for(let i=st.ev.length-1;i>=0;i--){const e=st.ev[i],t0=e.ok?e.fit.tau:e.t0;if(t0==null)continue;const gain=10**(Math.max(-14,Math.min(9,e.ok?e.lv:0))/20);
+   for(const n of e.ns){const f0=st.hz(n.m+(e.alt?.d||0));if(!(f0>20))continue;let d=Math.max(.05,at(q2s(n.q+n.d))-at(q2s(n.q)));const nx=next.get(n.s);if(nx!=null)d=Math.min(d,Math.max(.03,nx-t0));next.set(n.s,t0);
+    const w=st.W?.get(n.m)?.w,r=Math.max(.6,Math.min(12,n.fr||2.5)),i0=Math.round(t0*sr),N=Math.min(len-i0,Math.round((d+.25)*sr));if(i0<0||N<=0)continue;count++;
+    for(let h=1;h<=8&&f0*h<.45*sr;h++){const amp=gain*(w?w[h-1]??0:1/h)/Math.sqrt(e.ns.length);if(!(amp>0))continue;const om=2*Math.PI*f0*h/sr,c=2*Math.cos(om),rh=r*(1+.25*(h-1)),E=t=>Math.min(1,t/.004)*Math.exp(-rh*t)*(t>d?Math.exp(-(t-d)/.05):1);let s1=0,s2=-Math.sin(om);
+     /* a bent note glides up to the bend the tab gives over the first third of its length; the depth is not fitted */
+     if(n.b>0){let ph=0;for(let i=0;i<N;i++){const t=i/sr,u=Math.min(1,t/(.35*d));ph+=om*2**(n.b*u*u*(3-2*u)/12);y[i0+i]+=amp*E(t)*Math.sin(ph)}}
+     else for(let i=0;i<N;i++){const v=c*s1-s2;s2=s1;s1=v;y[i0+i]+=amp*E(i/sr)*v}}}}}
+ let pk=0;for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(y[i]));if(!count||!(pk>0))return null;
+ const b=new ArrayBuffer(44+2*len),v=new DataView(b),str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+2*len,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,2*sr,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,2*len,true);
+ for(let i=0;i<len;i++)v.setInt16(44+2*i,Math.round(32767*.8*y[i]/pk),true);return new Blob([b],{type:'audio/wav'})}
 async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').textContent=t},out=$('cmpout'),pct=p=>Math.round(p*100)+'%';
  const add=(p,tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
  $('cmp').disabled=true;stop();out.replaceChildren();
@@ -589,25 +613,29 @@ async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').te
    for(const[n,x,y]of rows){const tr=add(tb,'tr'),d=(y/x-1)*100;add(tr,'td',n);add(tr,'td',x.toFixed(0)+' bpm');add(tr,'td',y.toFixed(0)+' bpm');add(tr,'td',(d>0?'+':'')+d.toFixed(1)+'%')}}
   /* fit each chosen part; the part that is shown, or else the first chosen, sets the sync */
   const chosen=[...$('partbtns').children].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>song.tracks[b.dataset.i]);if(!chosen.length)chosen.push(T);
-  const lead=chosen.includes(T)?T:chosen[0];for(const tk of song.tracks)for(const n of tk.notes){delete n.dv;delete n.lv}invert.all=[];
+  const lead=chosen.includes(T)?T:chosen[0];for(const tk of song.tracks)for(const n of tk.notes){delete n.dv;delete n.lv;delete n.fr}invert.all=[];
   const sts=[];for(const tk of chosen)sts.push(await invert(a,at,shift,{add,out,jump,say},tk,tk===lead,chosen.length>1));
   const up=$('fwiup').value,opt={sus:.2,scales:[512,256],iters:+$('fwiit').value,lam:+$('fwilam').value,timing:up.includes('t'),loud:up.includes('l'),tone:up.includes('a')},live=sts.filter(st=>st.ev.length);
   const fw=$('fwion').value==='1'&&live.length?await fwi(a,at,live,opt,{add,out,say}):null;invert.fwi=fw&&{hist:fw.hist,scales:fw.scales,iters:fw.iters,why:fw.why,Td:fw.Td};
   for(const st of sts){invert.last=null;st.fin(fw&&st.ev.length>0?{}:null);invert.all.push({name:st.tk.name,last:invert.last})}
+  dropInv();for(const st of live){const wav=renderInverted(a,at,[st]);if(wav)rec.inv.set(song.tracks.indexOf(st.tk),URL.createObjectURL(wav))}showPts();srcFor();
+  if(rec.inv.size){const names=[...rec.inv.keys()].map(i=>song.tracks[i].name);add(out,'h3','Hear the result');
+   add(out,'p',`To hear ${names.join(' or ')} as the inversion describes it, set Hear to “Inverted result” and press Play. It plays the part that the Part list shows${names.length>1?', one part at a time':''}. Each note sounds at its fitted time and loudness${fw?', with the fitted tone and decay':''}, and bends follow the tab. Switch Hear between “My recording” and “Inverted result” to compare the two by ear.`);
+   const row=add(out,'div',null,'bar');add(row,'button','Hear the inverted result').onclick=()=>{if(!invUrl()){$('track').value=[...rec.inv.keys()][0];pick()}$('hear').value='inv';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})};add(row,'button','Hear my recording').onclick=()=>{$('hear').value='rec';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})}}
   say(pts.length>1?'Done. Press Play to hear the recording with the fretboard following it.':'Done.');
   compare.last={byShift,bars:bars.map(x=>x.v==null?null:+x.v.toFixed(2)),med,mad,cut,shift,tune:a.tune,ratio,t0,t1,bad:bad.map(x=>[x.b+1,+x.v.toFixed(2)]),pts:pts.length,at}
  }catch(e){say(e.message||'The comparison failed.')}
  $('cmp').disabled=false}
 $('cmp').onclick=compare;
 /* the last results, for tests/run.mjs */
-globalThis.riffDebug={compare,invert};
+globalThis.riffDebug={compare,invert,rec,invUrl};
 $('play').onclick=()=>play?stop():start();
 const step=d=>{if(!song)return;stop();const u=[...new Set(ns.map(n=>n.q))],q=d>0?u.find(q=>q>pos+1e-4):u.findLast(q=>q<pos-1e-4);if(q!=null)seek(q)};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 let partsSet=false;function markPart(b,v){b.setAttribute('aria-pressed',v);b.textContent=(v?'✓ ':'')+b.dataset.name}
 const tog=(b,v)=>{b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)};
-$('loop').onclick=e=>{tog(e.currentTarget,loop=!loop);applyRange()};$('hear').onchange=()=>{const p=play;stop();applyHear();if(p)start()};
-$('track').onchange=()=>{if(!partsSet)for(const b of $('partbtns').children)markPart(b,b.dataset.i===$('track').value);pick()};$('sec').onchange=()=>pick();$('spd').onchange=()=>{const v=+$('spd').value;anchor={q:pos,w:performance.now()};el.playbackRate=v;if(api)api.playbackSpeed=v};$('root').onchange=e=>{root=+e.target.value;draw()};$('num').onchange=()=>draw();
+$('loop').onclick=e=>{tog(e.currentTarget,loop=!loop);applyRange()};$('hear').onchange=()=>{const p=play;stop();srcFor();applyHear();invNote();if(p)start()};
+$('track').onchange=()=>{if(!partsSet)for(const b of $('partbtns').children)markPart(b,b.dataset.i===$('track').value);pick();if(mode()==='inv'){const p=play;stop();srcFor();invNote();if(p)start()}};$('sec').onchange=()=>pick();$('spd').onchange=()=>{const v=+$('spd').value;anchor={q:pos,w:performance.now()};el.playbackRate=v;if(api)api.playbackSpeed=v};$('root').onchange=e=>{root=+e.target.value;draw()};$('num').onchange=()=>draw();
 let dr=null;$('grid').onpointerdown=e=>{if(!song)return;stop();dr={x:e.clientX,q:pos};e.target.setPointerCapture(e.pointerId)};$('grid').onpointermove=e=>dr&&seek(dr.q-(e.clientX-dr.x)/PX());$('grid').onpointerup=$('grid').onpointercancel=()=>dr=null;
 addEventListener('keydown',e=>{if(/SELECT|INPUT|BUTTON/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
 

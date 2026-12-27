@@ -24,7 +24,7 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const chromePath = ['google-chrome', 'chromium', 'chromium-browser'].find(c => process.env.PATH.split(':').some(d => existsSync(path.join(d, c))));
 if (!chromePath) throw new Error('Google Chrome or Chromium was not found.');
 const profile = await mkdtemp(path.join(tmpdir(), 'riff-test-'));
-const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((ok, no) => {
   let buf = ''; const t = setTimeout(() => no(new Error('Chrome did not start')), 20000);
   chrome.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) { clearTimeout(t); ok(m[1]); } });
@@ -85,6 +85,9 @@ for (const name of names) {
   if (name.startsWith('random')) check(name, 'timing follows the truth', corr(dev, sh) > (drums ? 0.8 : 0.9), `correlation ${corr(dev, sh).toFixed(3)}, error spread ${ms(sd(dev.map((d, i) => d - sh[i])))} ms`);
   if (c.second) {
     const two = r.all[1], p2 = two?.last ? two.last.ev.map((e, i) => ({ e, t: c.second[i] })).filter(p => p.e.ok) : [];
+    // each measured part has its own inverted result; a part that was not measured says so and can be measured from there
+    const inv = JSON.parse(await js("(()=>{const h=document.getElementById('hear'),t=document.getElementById('track');h.value='inv';h.onchange();const a=document.getElementById('audio').src;t.selectedIndex=1;t.onchange();const b=document.getElementById('audio').src;return JSON.stringify({n:riffDebug.rec.inv.size,differ:a!==b&&b===riffDebug.invUrl(),note:document.getElementById('invmsg').textContent})})()"));
+    check(name, 'inverted result for each part', inv.n === 2 && inv.differ && !inv.note, JSON.stringify(inv));
     check(name, 'both parts reported', r.all.length === 2 && /Guitar 2/.test(r.text), r.all.map(x => x.name).join(', '));
     if (p2.length) { const one = p2.filter(p => p.t.q % 4 === 0).map(p => p.e.dev), rest = p2.filter(p => p.t.q % 4 !== 0).map(p => p.e.dev), d = mean(one) - mean(rest);
       console.log(`    second guitar: attacks found ${two.last.ok} of ${two.last.n}`);
@@ -103,6 +106,34 @@ for (const name of names) {
     const hit = exp.filter(([i, d]) => got[i] === -d).length, extra = Object.keys(got).filter(i => !(i in c.wrong)).length;
     check(name, 'changed notes found', hit === exp.length, `${hit} of ${exp.length}`);
     check(name, 'no false alarms', extra === 0, `${extra}`);
+  }
+  if (name === 'straight') {
+    // with the shown part unmeasured, choosing the inverted result offers to measure it; here that is simulated by clearing it
+    const note = await js("(()=>{riffDebug.rec.inv.clear();const h=document.getElementById('hear');h.querySelector('[value=inv]').disabled=false;h.value='inv';h.onchange();return document.getElementById('invmsg').textContent})()");
+    check(name, 'missing inverted result is explained', /Measure Guitar now/.test(note), note);
+    await js("document.querySelector('#invmsg button').click()"); await until("!document.getElementById('cmp').disabled&&!!riffDebug.invUrl()", 'measuring from the note');
+    check(name, 'measured from the note', await js("document.getElementById('hear').value==='inv'&&document.getElementById('audio').src===riffDebug.invUrl()&&!document.getElementById('invmsg').textContent"), 'ok');
+  }
+  if (name === 'swing') {
+    // the inverted result: it must play, and when it is compared as a recording it must show the same planted timing
+    const b64 = await js("riffDebug.invUrl()?fetch(riffDebug.invUrl()).then(r=>r.arrayBuffer()).then(b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)}):''");
+    check(name, 'inverted result made', b64.length > 1000, `${Math.round(b64.length * 0.75 / 1024)} KB`);
+    if (b64) {
+      const wav = path.join(out, 'swing.inverted.wav'); await writeFile(wav, Buffer.from(b64, 'base64'));
+      await js("document.getElementById('hear').value='inv';document.getElementById('hear').onchange();document.getElementById('play').click()");
+      await new Promise(r => setTimeout(r, 1500));
+      const st = JSON.parse(await js("JSON.stringify({t:document.getElementById('audio').currentTime,paused:document.getElementById('audio').paused,inv:document.getElementById('audio').src===riffDebug.invUrl()})"));
+      check(name, 'inverted result plays', st.inv && !st.paused && st.t > 2, `at ${st.t.toFixed(2)} s`);
+      await js("document.getElementById('play').click()");
+      await setFile('#recf', wav);
+      await until("document.getElementById('recname').textContent==='swing.inverted.wav'", 'the inverted result to open');
+      await js("document.getElementById('cmp').click()"); await until("!document.getElementById('cmp').disabled", 'the second comparison');
+      const again = JSON.parse(await js("JSON.stringify(riffDebug.invert.all?.[0]?.last||null)"));
+      const p2 = again ? again.ev.map((e, i) => ({ e, t: tr[i] })).filter(p => p.e.ok) : [];
+      const d = mean(p2.filter(p => Math.abs(p.t.q % 1 - 0.5) < 1e-6).map(p => p.e.dev)) - mean(p2.filter(p => p.t.q % 1 === 0).map(p => p.e.dev));
+      // notes that could not be measured are played on the pulse, so the average is a little under 30 ms
+      check(name, 'inverted result, compared again: offbeats late', p2.length > 100 && Math.abs(d - 0.03) < 0.008, `${ms(d)} ms from ${p2.length} attacks`);
+    }
   }
   if (process.env.SHOT) { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await js(`(document.querySelector(${JSON.stringify(process.env.SHOT)})||document.body).scrollIntoView()`); await new Promise(r => setTimeout(r, 400)); const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(out, `${name}.png`), Buffer.from(shot.data, 'base64')); }
   if (process.env.SHOW) console.log(r.text.split('How the part is played')[1]);
