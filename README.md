@@ -151,10 +151,11 @@ The app can't use a YouTube link. A web page can't read the audio of a video on 
 To compare the tab with a recording, do the following:
 
 1. Under **Compare with the real recording**, select **Choose an audio file**, and then choose the file.
-2. Select **Compare tab with recording**. The comparison takes a few seconds on a computer and longer on a phone.
-3. Review the report.
-4. To hear the recording while the fretboard follows it, select **Play**.
-5. Optional: If the fretboard runs ahead of or behind the sound, select **Fretboard is early** or **Fretboard is late**.
+2. Optional: Under **Parts to measure note by note**, select each part that you want measured, such as both guitars. The part that the fretboard shows is selected to start with.
+3. Select **Compare tab with recording**. The comparison takes a few seconds on a computer and longer on a phone.
+4. Review the report.
+5. To hear the recording while the fretboard follows it, select **Play**.
+6. Optional: If the fretboard runs ahead of or behind the sound, select **Fretboard is early** or **Fretboard is late**.
 
 The following table describes the report:
 
@@ -164,6 +165,15 @@ The following table describes the report:
 | Agreement in each bar | A chart with one column for each bar. A taller column means better agreement. Bars that agree much less than the rest are red. To jump to a bar, select it in the chart. |
 | Bars to check by ear | Each red bar, with the notes that are in the tab but weak in the recording and the notes that are strong in the recording but missing from the tab. If the bar agrees better one or two semitones higher or lower, the report says so. |
 | Tempo by section | The tab's tempo and the recording's tempo in each section. |
+| How the part is played | The number of note attacks of the selected part that could be measured, and how closely the notes follow the player's own pulse. |
+| By place in the beat | The average timing and loudness of the notes on the beat and on each sixteenth after it. A late offbeat shows swing. |
+| By beat of the bar | The average timing and loudness of the notes on each beat. This shows a pushed downbeat or an accented backbeat. |
+| Notes played early or late | The single notes that are furthest from the pulse. |
+| Notes to check in the tab | Single notes where the recording fits a pitch one or two semitones away better than the tab's pitch, and the number of notes that couldn't be measured. |
+
+The last five parts come from a least-squares fit of each note attack to the recording. The fit starts from the alignment and moves each note's start time until the tab's note best explains the sound at that note's pitches. The moves are the report: a note's timing is its fitted start time relative to the player's pulse around it, and its loudness is the fitted size of the attack. In the beat grid, a tick above each note shows its timing, blue for early and orange for late.
+
+The fit measures each part that is selected under **Parts to measure note by note**, and the report has one section for each part. It works best on a recording of one instrument alone.
 
 A low score identifies a bar to check by listening. It doesn't prove an error in the tab. Drums, vocals, and studio effects add pitches that the tab doesn't contain.
 
@@ -297,6 +307,13 @@ The following behavior is verified:
   - With four bars of the tab moved up a semitone, the report lists all four bars and states that each agrees better one semitone lower.
   - For a recording lowered by a semitone, the report states that the recording sounds one semitone lower.
   - The automatic sync stays within about 70 milliseconds.
+- The note-by-note fit is verified with `tests/run.mjs`, which uses recordings of a 215-note test piece rendered with known changes:
+  - For a clean guitar, the fit measures 180 to 186 of the 215 attacks, and the fitted start times vary by about 3 milliseconds within one pitch.
+  - With every offbeat played 30 milliseconds late, the report states 30 milliseconds.
+  - With every downbeat played 30 milliseconds early and beats 2 and 4 played harder, the report states 27 milliseconds early for beat 1 and 4 to 5 dB louder for beats 2 and 4.
+  - With random timing of up to 40 milliseconds on every note, the fitted timing correlates 0.95 with the true timing. With an overdriven guitar it's 0.95, and with drums added it's 0.88.
+  - With two guitars an octave apart, one with late offbeats and one with early downbeats, the report has a section for each guitar and states 28 milliseconds for both. Single notes are less exact than with one guitar, with fitted start times that vary by about 9 milliseconds.
+  - With three notes of the tab changed by one or two semitones, the report names all three and the pitch that was played, with no false reports.
 - On an iPhone, the app opens a file and plays it.
 
 The app has the following limitations:
@@ -307,7 +324,11 @@ The app has the following limitations:
 - The vocal line plays on the instrument that the tab file assigns, which is often a wind instrument.
 - The first visit downloads about 16 MB.
 - The comparison isn't tested with a commercial recording. A full mix scores lower than the test recordings.
-- The comparison checks which notes sound in each bar. It doesn't check fingering, bends, or single fast notes.
+- The comparison doesn't check fingering or bends.
+- The note-by-note fit is tested only with rendered recordings of one part, alone or with drums. It isn't tested with a recording of a person playing or with a full band.
+- The fit leaves out about one note in seven, mostly faint notes and notes that repeat the pitch before them.
+- When a drum hit lands with a note, the fit can take the drum's time for the note's time. In the test with drums, such notes are off by up to 30 milliseconds.
+- Each pitch of an instrument starts with its own short delay. The fit removes the average delay of each pitch, so it can't show that a player is always late on one particular pitch.
 - The comparison doesn't judge bars that have fewer than four notes, because long held notes give unreliable scores.
 - Against an exact copy of the tab's own audio, the comparison marks 1 of 190 bars in the test file as a poor match.
 
@@ -324,6 +345,8 @@ The following table describes the files in the repository:
 | `licenses/` | License texts for the bundled components |
 | `docs/screenshot.png` | The screenshot in this document |
 | `justfile` | The `just riff` recipe, which starts the app on your computer |
+| `tests/make_cases.py` | Makes the test tab and the test recordings for the note-by-note fit. Run it with `uv run tests/make_cases.py`. It needs FluidSynth and the FluidR3 GM sound bank. |
+| `tests/run.mjs` | Runs the fit on each test recording in headless Chrome and checks the result. Run it with `node tests/run.mjs`. It needs Node 22 or later. |
 
 The page loads its text fonts from Google Fonts. If the fonts aren't available, the page uses system fonts.
 
