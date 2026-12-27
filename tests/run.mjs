@@ -57,22 +57,28 @@ for (const name of names) {
   await setFile('#recf', path.join(out, c.wav));
   await until("!document.getElementById('recbox').hidden", 'the recording to open');
   if (c.second) await js("document.getElementById('partbtns').children[1].click()");
+  if (process.env.FWI) await js(`for(const [k,v] of Object.entries(${process.env.FWI}))document.getElementById(k).value=v`);
   const t0 = Date.now();
   await js("document.getElementById('cmp').click()");
   await until("!document.getElementById('cmp').disabled", 'the comparison');
-  const r = JSON.parse(await js("JSON.stringify({msg:document.getElementById('cmpmsg').textContent,inv:riffDebug.invert.all?.[0]?.last||null,all:riffDebug.invert.all,text:document.getElementById('cmpout').innerText})"));
+  const r = JSON.parse(await js("JSON.stringify({msg:document.getElementById('cmpmsg').textContent,inv:riffDebug.invert.all?.[0]?.last||null,fwi:riffDebug.invert.fwi||null,all:riffDebug.invert.all,text:document.getElementById('cmpout').innerText})"));
   console.log(`\n${name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)  ${r.msg}`);
   await writeFile(path.join(out, `${name}.result.json`), JSON.stringify(r.inv));
+  await writeFile(path.join(out, `${name}.all.json`), JSON.stringify(r.all));
   if (!r.inv || !r.inv.ev.length) { check(name, 'fit ran', false, 'no result'); continue; }
   const ev = r.inv.ev, tr = c.events, pair = ev.map((e, i) => ({ e, t: tr[i] })).filter(p => p.e.ok);
   if (ev.length !== tr.length) { check(name, 'note count', false, `${ev.length} fitted, ${tr.length} true`); continue; }
   // the sound bank's notes speak at different speeds, so onset error is judged within each pitch
   const raw = pair.map(p => p.e.tau - p.t.t), bias = mean(raw), byPitch = Map.groupBy(pair, p => p.t.midi);
   const err = pair.map(p => p.e.tau - p.t.t - mean(byPitch.get(p.t.midi).map(x => x.e.tau - x.t.t)));
+  if (r.fwi) check(name, 'joint inversion lowers the misfit', r.fwi.scales.every(s => s.end < 0.9) && r.fwi.hist.every((h, i, l) => !i || l[i - 1].sc !== h.sc || h.j <= l[i - 1].j + 1e-9), r.fwi.scales.map(s => `${Math.round(100 * s.end)}% in ${s.iters}`).join(', '));
+  if (r.fwi && process.env.SHOW) console.log(`    joint inversion: ${r.fwi.iters} iterations, misfit ${r.fwi.hist.map(h => Math.round(h.j * 100)).filter((_, i, l) => i % 5 === 0 || i === l.length - 1).join(' ')} %, decay ${r.fwi.Td.map(v => v.toFixed(2))} s, scales ${JSON.stringify(r.fwi.scales)}`);
+  if (r.inv.count) console.log(`    the two methods agree on ${r.inv.count.agree} attacks and disagree on ${r.inv.count.moved}`);
   console.log(`    attacks found ${r.inv.ok} of ${r.inv.n}; misfit reduction ${(100 * r.inv.red).toFixed(0)}%`);
   console.log(`    onset error: mean ${ms(bias)} ms, spread within a pitch ${ms(sd(err))} ms, worst ${ms(Math.max(...err.map(Math.abs)))} ms`);
-  check(name, 'attacks found', r.inv.ok >= 0.75 * r.inv.n, `${(100 * r.inv.ok / r.inv.n).toFixed(0)}%`);
-  const drums = name.includes('drums') || !!c.second; // other instruments blur the fit
+  const busy0 = name.includes('drums') || !!c.second;
+  check(name, 'attacks found', r.inv.ok >= (busy0 ? 0.6 : 0.75) * r.inv.n, `${(100 * r.inv.ok / r.inv.n).toFixed(0)}%`);
+  const drums = name.includes('drums'); // drum hits blur the fit
   check(name, `onset spread within a pitch under ${drums ? 10 : 6} ms`, sd(err) < (drums ? 0.010 : 0.006), `${ms(sd(err))} ms`);
   const dev = pair.map(p => p.e.dev), sh = pair.map(p => p.t.shift);
   if (name === 'straight') check(name, 'no timing invented', sd(dev) < 0.006, `spread ${ms(sd(dev))} ms`);
@@ -82,6 +88,7 @@ for (const name of names) {
     check(name, 'both parts reported', r.all.length === 2 && /Guitar 2/.test(r.text), r.all.map(x => x.name).join(', '));
     if (p2.length) { const one = p2.filter(p => p.t.q % 4 === 0).map(p => p.e.dev), rest = p2.filter(p => p.t.q % 4 !== 0).map(p => p.e.dev), d = mean(one) - mean(rest);
       console.log(`    second guitar: attacks found ${two.last.ok} of ${two.last.n}`);
+      check(name, 'second guitar: attacks found', two.last.ok >= 0.4 * two.last.n, `${(100 * two.last.ok / two.last.n).toFixed(0)}%`);
       check(name, 'second guitar: downbeats 30 ms early', Math.abs(d + 0.03) < 0.008, `${ms(d)} ms`); } else check(name, 'second guitar measured', false, 'no result');
   }
   if (name === 'swing' || name === 'duo') { const on = pair.filter(p => p.t.q % 1 === 0).map(p => p.e.dev), off = pair.filter(p => Math.abs(p.t.q % 1 - 0.5) < 1e-6).map(p => p.e.dev), d = mean(off) - mean(on); check(name, 'offbeats 30 ms late', Math.abs(d - 0.03) < 0.006, `${ms(d)} ms`); }
@@ -97,7 +104,7 @@ for (const name of names) {
     check(name, 'changed notes found', hit === exp.length, `${hit} of ${exp.length}`);
     check(name, 'no false alarms', extra === 0, `${extra}`);
   }
-  if (process.env.SHOT) { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await js(`document.getElementById(${JSON.stringify(process.env.SHOT)})?.scrollIntoView()`); await new Promise(r => setTimeout(r, 400)); const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(out, `${name}.png`), Buffer.from(shot.data, 'base64')); }
+  if (process.env.SHOT) { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await js(`(document.querySelector(${JSON.stringify(process.env.SHOT)})||document.body).scrollIntoView()`); await new Promise(r => setTimeout(r, 400)); const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(out, `${name}.png`), Buffer.from(shot.data, 'base64')); }
   if (process.env.SHOW) console.log(r.text.split('How the part is played')[1]);
 }
 if (pageErrors.length) { console.log('\nErrors in the page:\n  ' + [...new Set(pageErrors)].join('\n  ')); fails.push('errors in the page'); }

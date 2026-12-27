@@ -53,7 +53,11 @@ h1{font-size:32px}.file{display:inline-flex;align-items:center}.file input{posit
 <style>#recs #partbtns button[aria-pressed=false]{background:transparent;color:inherit;outline:2px solid var(--on);outline-offset:-2px}#cmpout h2.part{margin-top:28px;border-top:2px solid var(--on);padding-top:14px}#recs{background:var(--ctl);padding:4px 16px 14px;margin:24px -16px}#recs h2{margin-top:18px}#recs button,#recs .file{background:var(--on);color:var(--onink)}#recs button:disabled{opacity:.45}#recs ol{margin:8px 0 10px;padding-left:22px;max-width:68ch}#recs summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}#cmpout h3{font:600 18px Barlow,sans-serif;margin:16px 0 4px}#cmpout ul{margin:0;padding-left:20px;max-width:70ch}#cmpout li{margin:4px 0}#strip{display:flex;align-items:flex-end;height:72px;gap:1px;background:var(--bg);padding:4px;cursor:pointer}#strip i{flex:1;background:var(--ink);opacity:.45;min-height:2px}#strip i.bad{background:#e0431f;opacity:1}#strip i.na{opacity:.12}.diff{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid #0002;padding:8px 0}.diff button{min-width:64px}#cmpout table{border-collapse:collapse;width:100%;max-width:560px}#cmpout td,#cmpout th{text-align:left;padding:4px 10px 4px 0;font-weight:400}#cmpout th{font-weight:600}audio{width:100%;margin:6px 0}</style>
 <section id="recs"><h2>Compare with the real recording</h2><p>Choose an audio file of the song that you own. The app lines it up with the tab, reports where the two differ, and makes the fretboard follow the recording. The file stays in this browser.</p><p style="font-size:14px">A YouTube link can't be used here. A web page isn't allowed to read the sound of a YouTube video, so the comparison needs an audio file.</p><label class="file">Choose an audio file<input type="file" id="recf" accept="audio/*,.mp3,.m4a,.wav"></label>
 <div id="recbox" hidden><p id="recname" style="margin-top:12px;font-weight:600"></p>
-<div id="parts"><p style="margin-top:12px">Parts to measure note by note. Select one or more:</p><div class="bar" id="partbtns" role="group" aria-label="Parts to measure note by note"></div></div>
+<div id="parts"><p style="margin-top:12px">Parts to measure note by note. Select one or more:</p><div class="bar" id="partbtns" role="group" aria-label="Parts to measure note by note"></div>
+<details><summary>Joint inversion settings</summary><div class="sel"><label>Joint inversion<select id="fwion"><option value="1">On</option><option value="0">Off</option></select></label>
+<label>Iterations, at most<select id="fwiit"><option>10</option><option selected>30</option><option>60</option><option>120</option></select></label>
+<label>Hold timing near its start<select id="fwilam"><option value="0">Not at all</option><option value=".05" selected>Lightly</option><option value=".3">Firmly</option><option value="2">Very firmly</option></select></label>
+<label>Update<select id="fwiup"><option value="tla">Timing, loudness and tone</option><option value="tl">Timing and loudness</option><option value="la">Loudness and tone</option><option value="t">Timing only</option></select></label></div></details></div>
 <div class="bar"><button id="cmp">Compare tab with recording</button></div><p id="cmpmsg" role="status"></p><div id="cmpout"></div>
 <audio id="audio" controls preload="auto"></audio>
 <div class="bar"><button id="early">Fretboard is early</button><button id="late">Fretboard is late</button></div><p id="pts" role="status"></p>
@@ -350,7 +354,7 @@ function tone(x,sr,f0,t0,len){const i0=Math.max(0,Math.round(t0*sr)),n=Math.min(
 async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,jump,say}=ui,ti=song.tracks.indexOf(tk),go=e=>{if(+$('track').value!==ti){$('track').value=ti;pick()}jump(barAt(e.q));seek(e.q)},hz=m=>440*2**((m+shift-69+a.tune)/12),L=WIN/a.sr;
  for(const n of tk.notes){delete n.dv;delete n.lv}
  const ev=[];for(const n of tk.notes){if(n.x||n.g)continue;const e=ev.at(-1);if(e&&Math.abs(e.q-n.q)<1e-6)e.ns.push(n);else ev.push({q:n.q,ns:[n]})}
- if(multi)add(out,'h2',tk.name,'part');if(ev.length<8){if(multi)add(out,'p','This part has too few notes to measure.');return}for(const e of ev){e.s=q2s(e.q);e.tp=at(e.s)}
+ const head=()=>{if(multi)add(out,'h2',tk.name,'part')};if(ev.length<8)return{tk,ev:[],fin:()=>{head();if(multi)add(out,'p','This part has too few notes to measure.')}};for(const e of ev){e.s=q2s(e.q);e.tp=at(e.s)}
  const R=.3,val=(E,t)=>{const k=(t-E.t(0))/(E.t(1)-E.t(0)),i=Math.floor(k);return i<0||i>=E.n-1?0:E.e[i]+(k-i)*(E.e[i+1]-E.e[i])};
  for(let i=0;i<ev.length;i++){const e=ev[i],g=Math.min(i?e.tp-ev[i-1].tp:1,i<ev.length-1?ev[i+1].tp-e.tp:1);e.W=Math.min(.08,Math.max(.025,.4*g));
   e.E=comb(a.x,a.sr,e.ns.map(n=>hz(n.m)),e.tp-R,e.tp+R);if(e.E){let mx=0;for(const v of e.E.e)if(v>mx)mx=v;e.mx=mx}if(i%100===0){say(`Listening for each note of ${tk.name}… ${Math.round(100*i/ev.length)}%`);await pause()}}
@@ -364,7 +368,7 @@ async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,ju
  ev.forEach((e,i)=>{const l=ev.slice(Math.max(0,i-4),i+5).map(x=>x.o1).sort((x,y)=>x-y);e.off=l[l.length>>1]});
  const off=ev[ev.length>>1].off;
  for(const e of ev)e.fit=e.E&&fitAttack(e.E,e.tp+e.off,e.W,L,e.tp+e.off);
- const As=ev.filter(e=>e.fit&&e.fit.r2>.55&&!e.fit.edge).map(e=>e.fit.A).sort((x,y)=>x-y),mA=As[As.length>>1]||0;
+ const As=ev.filter(e=>e.fit&&e.fit.r2>.55&&!e.fit.edge).map(e=>e.fit.A).sort((x,y)=>x-y);let mA=As[As.length>>1]||0;
  /* weak or poorly fitting attacks are left out: in tests they were the ones with wrong onsets */
  const good=f=>!!f&&f.r2>.65&&!f.edge&&f.A>.3*mA;for(const e of ev)e.ok=good(e.fit);
  /* a note that was not found is tried at nearby pitches the tab does not have at that moment */
@@ -374,7 +378,8 @@ async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,ju
   /* the short window cannot tell low semitones apart, so the pitch is named from a longer stretch of the note */
   if(best){const len=Math.min(.18,Math.max(.06,(i<ev.length-1?ev[i+1].tp-e.tp:.2)-.03)),pw=d=>tone(a.x,a.sr,hz(m+d),best.tau+.015,len);let bd=best.d,bp=pw(best.d);
    for(const d of[-2,-1,1,2])if(!near.has(m+d)&&d!==best.d){const v=pw(d);if(v>bp){bp=v;bd=d}}if(bp>2*pw(0))e.alt={d:bd}}}
- let ok=ev.filter(e=>e.ok);if(ok.length<8){add(out,'h3','How the part is played');add(out,'p',`Too few note attacks of ${tk.name} could be found in the recording to measure timing (${ok.length} of ${ev.length}). This works best when the part is clearly audible.`);invert.last={n:ev.length,ok:ok.length,ev:[]};return}
+ const few=()=>{add(out,'h3','How the part is played');add(out,'p',`Too few note attacks of ${tk.name} could be found in the recording to measure timing (${ok.length} of ${ev.length}). This works best when the part is clearly audible.`);invert.last={n:ev.length,ok:ok.length,ev:[]}};
+ let ok=ev.filter(e=>e.ok);if(ok.length<8)return{tk,ev:[],fin:()=>{head();few()}};
  /* the player's pulse: a local straight-line fit of onset against tab time, without the note itself, with outliers down-weighted */
  const pulse=(s,sig,skip)=>{let n=0,sx=0,sy=0,sxx=0,sxy=0;for(const o of ok){if(o===skip)continue;const d=(o.s-s)/sig;if(d<-3||d>3)continue;const w=Math.exp(-.5*d*d)*(o.rw??1);n+=w;sx+=w*o.s;sy+=w*o.tc;sxx+=w*o.s*o.s;sxy+=w*o.s*o.tc}
   if(n<=0)return null;const den=n*sxx-sx*sx;if(den<1e-9*n*n)return sy/n;const b=(n*sxy-sx*sy)/den;return(sy-b*sx)/n+b*s};
@@ -385,6 +390,22 @@ async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,ju
   const again=[];for(const e of ev){if(!e.E)continue;const p=pulse(e.s,bl(e.q),e);if(p==null||(e.ok&&Math.abs(e.fit.tau-p)<.045))continue;
    const f=fitAttack(e.E,p,Math.min(e.W,.05),L,e.tp+e.off);if(good(f)&&(!e.ok||f.A>.5*e.fit.A))again.push([e,f])}
   for(const[e,f]of again){e.fit=f;e.ok=true}for(const e of ev){delete e.E;delete e.rw}ok=ev.filter(e=>e.ok)}
+ /* the starting onsets for the joint inversion: the fitted onset, or the pulse where no attack was found */
+ for(const e of ok)e.tc=e.fit.tau;for(const e of ev)e.t0=e.ok?e.fit.tau:(pulse(e.s,bl(e.q),e)??e.tp+e.off);
+ /* the rest runs after the joint inversion, which works on all chosen parts at once */
+ return{tk,ev,hz,fin:fw=>{head();
+ if(fw){const As=ev.filter(e=>e.fw&&!e.alt).map(e=>e.fw.A/Math.sqrt(e.ns.length)).sort((x,y)=>x-y);mA=As[As.length>>1]||0;
+  /* the joint onset counts when it is well determined: a small uncertainty and a clear loudness */
+  const jok=e=>!!e.fw&&!e.alt&&!e.fw.edge&&e.fw.sig<FSIG&&e.fw.A>.3*mA*Math.sqrt(e.ns.length);
+  /* the two methods place an onset slightly differently, by a constant that is measured here */
+  const lowm=e=>Math.min(...e.ns.map(n=>n.m)),md=l=>{l.sort((x,y)=>x-y);return l[l.length>>1]},both=ev.filter(e=>e.ok&&jok(e)),b0=both.length?md(both.map(e=>e.fw.tau-e.fit.tau)):0,bp=new Map();
+  for(const e of both){const k=lowm(e);if(!bp.has(k))bp.set(k,[]);bp.get(k).push(e.fw.tau-e.fit.tau)}for(const[k,l]of bp)bp.set(k,l.length>=4?md(l):b0);let agree=0,moved=0;
+  /* an attack counts when both methods agree on its onset within 8 ms, and it then takes the note-by-note onset, whose
+     shorter window times a clean attack more sharply. In tests, an attack on which they disagreed was usually one that
+     another note or instrument had disturbed, and an onset from the joint inversion alone was often wrong. */
+  for(const e of ev){const f=e.fw,s1=e.ok?e.fit:null,bias=bp.get(lowm(e))??b0;let tau=null;if(s1&&f&&!e.alt&&Math.abs(f.tau-s1.tau-bias)<.008){tau=s1.tau+bias;agree++}else if(s1)moved++;
+   e.fit=f?{tau:tau??f.tau,A:f.A,r2:f.r2,sig:f.sig,edge:f.edge,sse:0,sse0:0}:null;e.ok=tau!=null;delete e.rw}fw.count={agree,moved};
+  ok=ev.filter(e=>e.ok);if(ok.length<8){few();return}}
  /* each pitch gets its own constant delay, because low strings speak later than high ones; what is left is the player's timing */
  const key=e=>Math.min(...e.ns.map(n=>n.m)),place=e=>{const m=song.M[barAt(e.q)],b=(e.q-m.q)*m.b/4;return Math.round((b-Math.floor(b+1e-6))*12)},med=l=>{l.sort((x,y)=>x-y);return l[l.length>>1]};
  for(const e of ok)e.tc=e.fit.tau;
@@ -408,8 +429,8 @@ async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,ju
  const ms=v=>Math.round(Math.abs(v)*1000),el=v=>ms(v)<3?'on the pulse':`${ms(v)} ms ${v>0?'late':'early'}`,where=e=>`bar ${barAt(e.q)+1}, beat ${bt(e.q)}`;
  let s0=0,s1=0;for(const e of ev)if(e.fit){s0+=e.fit.sse0;s1+=e.fit.sse}
  add(out,'h3','How the part is played');
- add(out,'p',`Each attack of ${tk.name} was fitted to the recording by least squares, starting from the alignment above. This works best on a recording of the guitar alone. In a full band, other instruments blur the result.`).style.fontSize='14px';
- const ul=add(out,'ul');add(ul,'li',`${ok.length} of ${ev.length} attacks could be measured. Moving each of them from its aligned time to its fitted time reduced the least-squares misfit by ${Math.round(100*(1-s1/(s0||1)))}%.`);
+ add(out,'p',fw?`The timing of ${tk.name} comes from the note-by-note fit, checked against the joint inversion above. The loudness comes from the joint inversion. In a full band, instruments that are not modelled blur the result.`:`Each attack of ${tk.name} was fitted to the recording by least squares, starting from the alignment above. This works best on a recording of the guitar alone. In a full band, other instruments blur the result.`).style.fontSize='14px';
+ const ul=add(out,'ul');add(ul,'li',fw?`${ok.length} of ${ev.length} attacks are confirmed: the note-by-note fit and the joint inversion agree on their onsets within 8 ms. ${fw.count.moved} more were left out because the two disagree.`:`${ok.length} of ${ev.length} attacks could be measured. Moving each of them from its aligned time to its fitted time reduced the least-squares misfit by ${Math.round(100*(1-s1/(s0||1)))}%.`);
  add(ul,'li',`Timing against the player's own pulse: half of the notes are within ${ms(mad)} ms.`);
  const cls=[['On the beat',0],['The “e” (2nd sixteenth)',.25],['The “and”',.5],['The “a” (4th sixteenth)',.75]].map(([name,f])=>({name,f,l:[]}));
  for(const e of ok){const m=song.M[barAt(e.q)],b=(e.q-m.q)*m.b/4,fr=b-Math.floor(b+1e-6),c=cls.find(c=>Math.abs(fr-c.f)<.02);if(c)c.l.push(e)}
@@ -427,9 +448,93 @@ async function invert(a,at,shift,ui,tk=T,sync=true,multi=false){const{add,out,ju
  const alt=ev.filter(e=>e.alt),lost=ev.filter(e=>!e.ok&&!e.alt&&e.ns.length===1);
  if(alt.length||lost.length){add(out,'h3','Notes to check in the tab');
   for(const e of alt.slice(0,8)){const row=add(out,'div',null,'diff'),m=e.ns[0].m;add(row,'span',`${where(e)[0].toUpperCase()+where(e).slice(1)}: the tab has ${N[m%12]}, but the recording fits ${N[(m+e.alt.d+12)%12]} better.`);add(row,'button','Go').onclick=()=>go(e)}
-  if(lost.length)add(out,'p',`${lost.length} single ${lost.length===1?'note was':'notes were'} too faint or too unclear to measure. A note can be played softly, slurred from the note before it, or hidden by louder instruments, so check by ear before you change the tab.`)}
+  if(lost.length)add(out,'p',`${lost.length} single ${lost.length===1?'note was':'notes were'} too faint or too unclear to measure${fw?', or the two methods disagree about '+(lost.length===1?'it':'them'):''}. A note can be played softly, slurred from the note before it, or hidden by louder instruments, so check by ear before you change the tab.`)}
  add(out,'p','In the beat grid, a tick above a note shows its timing: blue for early, orange for late, drawn three times larger than life.').style.fontSize='14px';
- invert.last={n:ev.length,ok:ok.length,mad,mA,off,red:1-s1/(s0||1),ev:ev.map(e=>({q:e.q,ok:e.ok,tau:e.fit?.tau,dev:e.dev,lv:e.lv,r2:e.fit?.r2,A:e.fit?.A,b:e.fit?.b,edge:e.fit?.edge,W:e.W,tp:e.tp,off:e.off,alt:e.alt?.d??null}))};draw()}
+ invert.last={n:ev.length,ok:ok.length,mad,mA,off,red:1-s1/(s0||1),ev:ev.map(e=>({q:e.q,ok:e.ok,tau:e.fit?.tau,dev:e.dev,lv:e.lv,r2:e.fit?.r2,A:e.fit?.A,b:e.fit?.b,edge:e.fit?.edge,W:e.W,tp:e.tp,off:e.off,sig:e.fit?.sig,t0:e.t0,alt:e.alt?.d??null})),count:fw?.count};draw()}}}
+/* ---- joint inversion ----
+   All chosen parts are modelled together as a spectrogram: every note is its harmonics, shaped by the tone of its pitch,
+   times an attack and decay in time. The model is compared with the recording's spectrogram, and the onset of every
+   attack, the loudness of every note and the tone of every pitch are updated over many iterations to reduce the squared
+   misfit. Loudness and tone use multiplicative updates, which keep them positive. Onsets use a damped Gauss-Newton step
+   with a line search, and can be held near their starting values by a regularization weight. */
+let FN=512,FH=64;const FSIG=.001,FK=x=>{const a=Math.abs(x);return a<1e-6?1:Math.abs(a-1)<1e-6?.5:a>=2?0:Math.abs(Math.sin(Math.PI*a)/(Math.PI*a*(1-a*a)))};
+function spectro(x,sr,t0,t1){const i0=Math.max(0,Math.round(t0*sr)),nt=Math.max(0,Math.floor((Math.min(x.length,Math.round(t1*sr))-i0-FN)/FH)+1),nb=Math.min(FN/2,Math.ceil(2700/(sr/FN))+3),
+ D=new Float32Array(nt*nb),re=new Float32Array(FN),im=new Float32Array(FN),w=Float32Array.from({length:FN},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/FN));
+ for(let t=0;t<nt;t++){const o=i0+t*FH;for(let i=0;i<FN;i++){re[i]=x[o+i]*w[i];im[i]=0}fft(re,im);for(let b=0;b<nb;b++)D[t*nb+b]=Math.hypot(re[b],im[b])}
+ return{D,nt,nb,df:sr/FN,k:t=>(t*sr-i0-FN/2)/FH,t:k=>(i0+k*FH+FN/2)/sr}}
+function fwiChart(c,hist,done){const w=c.clientWidth||600,h=220,r=Math.min(devicePixelRatio||1,2.5);c.style.height=h+'px';c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);
+ const L=46,R=w-14,T=22,B=h-34,n=Math.max(1,hist.length-1),lo=Math.min(...hist.map(p=>p.j)),y0=Math.max(0,Math.floor(lo*10-.5)/10),X=i=>L+(R-L)*i/n,Y=v=>B-(B-T)*(v-y0)/(1-y0);
+ g.fillStyle='#1b2226';g.fillRect(0,0,w,h);g.font=FF;g.textBaseline='middle';
+ for(let k=0;k<=4;k++){const v=y0+(1-y0)*k/4;g.fillStyle='#3d4a50';g.fillRect(L,Y(v),R-L,1);g.fillStyle='#e8eef0';g.textAlign='right';g.fillText(Math.round(v*100)+'%',L-6,Y(v))}
+ g.textAlign='center';for(let k=0;k<=Math.min(n,5);k++){const i=Math.round(n*k/Math.min(n,5));g.fillText(i,X(i),B+12)}g.fillText('Iteration',(L+R)/2,h-8);
+ const line=(f,col,dash)=>{g.strokeStyle=col;g.lineWidth=2.5;g.setLineDash(dash);g.beginPath();hist.forEach((p,i)=>i&&hist[i-1].sc===p.sc?g.lineTo(X(i),f(p)):g.moveTo(X(i),f(p)));g.stroke();g.setLineDash([])};
+ g.textAlign='left';hist.forEach((p,i)=>{if(!i||hist[i-1].sc!==p.sc){if(i){g.fillStyle='#8c979c';g.fillRect(X(i-.5),T,1,B-T)}g.fillStyle='#e8eef0';g.fillText('Scale '+(p.sc+1),X(i?i-.5:0)+6,10)}});
+ const gm=Math.max(...hist.map(p=>p.g),1e-12);line(p=>B-(B-T)*p.g/gm,'#ffb347',[5,4]);line(p=>Y(p.j),'#7fd0ff',[]);
+ for(const[i,p]of hist.entries()){g.fillStyle='#7fd0ff';g.beginPath();g.arc(X(i),Y(p.j),3,0,7);g.fill()}
+ c.setAttribute('aria-label',`Misfit by iteration: ending at ${Math.round(hist.at(-1).j*100)}% of the start after ${n} iterations${done?'':', still running'}`)}
+async function fwi(a,at,parts,opt,ui){const{add,out,say}=ui,sr=a.sr,Tr=.06,evs=[],notes=[];
+ /* one entry for each attack and each note, with the note's length taken from the tab and cut where its string is picked again */
+ parts.forEach((p,pi)=>{p.W=new Map();const next=new Map();for(let i=p.ev.length-1;i>=0;i--){const e=p.ev[i],E={e,pi,t0:e.t0,tau:e.t0,ns:[]};evs.push(E);
+  for(const n of e.ns){const f0=p.hz(n.m);if(!(f0>20))continue;let d=Math.max(.05,at(q2s(n.q+n.d))-at(q2s(n.q)));const nx=next.get(n.s);if(nx!=null)d=Math.min(d,Math.max(.03,nx-e.t0));next.set(n.s,e.t0);
+   if(!p.W.has(n.m)){const H=Math.min(8,Math.floor(2600/f0));p.W.set(n.m,{w:Float32Array.from({length:H},(_,h)=>1/(h+1)),num:new Float64Array(H),den:new Float64Array(H),f0})}
+   const N={E,pi,m:n.m,n,d,A:0,r:2,W:p.W.get(n.m)};E.ns.push(N);notes.push(N)}}});
+ if(notes.length<8)return null;
+ add(out,'h3','Joint inversion');add(out,'p',`All ${notes.length} notes of ${parts.map(p=>p.tk.name).join(' and ')} are modelled together and compared with the recording's spectrogram. Each iteration updates ${[opt.timing&&'the onset of every attack',opt.loud&&'the loudness of every note',opt.tone&&'the tone of every pitch'].filter(Boolean).join(', ')}.`).style.fontSize='14px';
+ const cv=add(out,'canvas');cv.id='fwichart';cv.setAttribute('role','img');cv.style.cssText='width:100%;max-width:720px;display:block';const lg=add(out,'p');lg.style.fontSize='14px';lg.innerHTML='<span style="color:light-dark(#0b6a9c,#7fd0ff)">━━</span> Misfit, as a share of the starting misfit &nbsp; <span style="color:light-dark(#a05a00,#ffb347)">┅┅</span> Size of the timing gradient';
+ /* two scales, as in multiscale inversion: a long analysis window first, which separates notes that are close in pitch,
+    then a short one, which times the attacks more sharply. Onsets and decay rates carry over from one scale to the next. */
+ const hist=[],res={};
+ for(const[si,fn]of opt.scales.entries()){FN=fn;FH=fn/8;const Lw=FN/sr;
+ const lo=Math.min(...evs.map(E=>E.t0))-.3,hi=Math.max(...notes.map(N=>N.E.t0+N.d))+.5,S=spectro(a.x,sr,lo,hi),{D,nt,nb,df}=S;if(nt<16)return null;
+ /* each note's harmonics as bins and weights of the analysis window's main lobe */
+ for(const N of notes){const H=N.W.w.length,f0=N.W.f0;N.pb=new Int32Array(H*4);N.ph=new Uint8Array(H*4);N.pk=new Float32Array(H*4);let j=0;
+  for(let h=0;h<H;h++){const c=f0*(h+1)/df,b0=Math.floor(c)-1;for(let k=0;k<4;k++){const b=b0+k;if(b<1||b>=nb)continue;N.pb[j]=b;N.ph[j]=h;N.pk[j]=FK(b-c);j++}}N.np=j}
+ const M=new Float32Array(nt*nb),mask=new Float32Array(nt*nb),G=new Float32Array(nt),G1=new Float32Array(nt),G2=new Float32Array(nt);
+ const g=(u,d,r)=>rise(u,Lw)*(u>0?Math.exp(-u*r):1)*(u>d?Math.exp(-(u-d)/Tr):1);
+ /* fills G with the note's shape in time and, when asked, G1 with its slope in time and G2 with its slope against the
+    decay rate; returns the first frame and the count */
+ const env=(N,slope)=>{const tau=N.E.tau,Td=N.r,ka=Math.max(0,Math.ceil(S.k(tau-Lw/2))),kb=Math.min(nt-1,Math.floor(S.k(tau+N.d+4*Tr)));
+  for(let k=ka;k<=kb;k++){const u=S.t(k)-tau;G[k-ka]=g(u,N.d,Td);if(slope){G1[k-ka]=(g(u+.001,N.d,Td)-g(u-.001,N.d,Td))/.002;G2[k-ka]=u>0?-u*G[k-ka]:0}}return[ka,kb-ka+1]};
+ const build=()=>{M.fill(0);for(const N of notes){if(!(N.A>0))continue;const[ka,len]=env(N),w=N.W.w;for(let i=0;i<len;i++){const v=N.A*G[i];if(v<=0)continue;const o=(ka+i)*nb;for(let j=0;j<N.np;j++)M[o+N.pb[j]]+=v*w[N.ph[j]]*N.pk[j]}}};
+ /* the misfit counts fully around each onset and less in the sustain, where the simple decay model fits a real string less well */
+ for(const N of notes){const s=N.E.tau;for(const dt of[-.08,0,.08]){N.E.tau=s+dt;const[ka,len]=env(N);for(let i=0;i<len;i++){const o=(ka+i)*nb;for(let j=0;j<N.np;j++)if(!mask[o+N.pb[j]])mask[o+N.pb[j]]=opt.sus}}N.E.tau=s
+  const ka=Math.max(0,Math.ceil(S.k(s-Lw/2-.04))),kb=Math.min(nt-1,Math.floor(S.k(s+Lw/2+.04)));for(let k=ka;k<=kb;k++)for(let j=0;j<N.np;j++)mask[k*nb+N.pb[j]]=1}
+ let d2=0;for(let i=0;i<D.length;i++)if(mask[i])d2+=mask[i]*D[i]*D[i];if(!(d2>0))return null;
+ const lam=opt.lam,per=Math.ceil(opt.iters/opt.scales.length);let Hbar=0;const reg=()=>{let v=0;for(const E of evs)v+=(E.tau-E.t0)**2;return.5*lam*Hbar*v},
+ misfit=()=>{let v=0;for(let i=0;i<D.length;i++)if(mask[i]){const r=M[i]-D[i];v+=mask[i]*r*r}return.5*v};
+ /* loudness: project the data on each note, then multiplicative updates */
+ const stepA=first=>{for(const N of notes){const[ka,len]=env(N),w=N.W.w;let num=0,den=0;for(let i=0;i<len;i++){const gv=G[i];if(gv<=0)continue;const o=(ka+i)*nb;for(let j=0;j<N.np;j++){const x=o+N.pb[j],s=gv*w[N.ph[j]]*N.pk[j],sw=s*mask[x];num+=sw*D[x];den+=sw*(first?s:M[x])}}
+   N.nA=first?.5*num/(den+1e-12):N.A*num/(den+1e-12)}for(const N of notes)N.A=N.nA},
+ stepW=()=>{for(const p of parts)for(const W of p.W.values()){W.num.fill(0);W.den.fill(0)}
+  for(const N of notes){if(!(N.A>0))continue;const[ka,len]=env(N),W=N.W;for(let i=0;i<len;i++){const v=N.A*G[i];if(v<=0)continue;const o=(ka+i)*nb;for(let j=0;j<N.np;j++){const x=o+N.pb[j],s=v*N.pk[j]*mask[x];W.num[N.ph[j]]+=s*D[x];W.den[N.ph[j]]+=s*M[x]}}}
+  for(const p of parts)for(const W of p.W.values()){let mx=0;for(let h=0;h<W.w.length;h++){if(W.den[h]>0)W.w[h]*=W.num[h]/W.den[h];if(W.w[h]>mx)mx=W.w[h]}if(mx>0)for(let h=0;h<W.w.length;h++)W.w[h]/=mx;W.mx=mx}
+  for(const N of notes)if(N.W.mx>0)N.A*=N.W.mx},
+ /* onsets: gradient and curvature of the misfit for each attack */
+ grad=()=>{let gn=0;for(const E of evs){E.g=0;E.h=0}for(const N of notes){N.gr=0;N.hr=0;if(!(N.A>0))continue;const[ka,len]=env(N,true),w=N.W.w;let g1=0,h1=0,g2=0,h2=0;
+   for(let i=0;i<len;i++){const d=-N.A*G1[i],q=N.A*G2[i];if(d===0&&q===0)continue;const o=(ka+i)*nb;let r=0,s2=0;for(let j=0;j<N.np;j++){const x=o+N.pb[j],s=w[N.ph[j]]*N.pk[j],m=mask[x];r+=m*s*(M[x]-D[x]);s2+=m*s*s}g1+=d*r;h1+=d*d*s2;g2+=q*r;h2+=q*q*s2}
+   N.E.g+=g1;N.E.h+=h1;N.gr=g2;N.hr=h2}
+  const hs=evs.map(E=>E.h).filter(v=>v>0).sort((x,y)=>x-y);if(!Hbar)Hbar=hs[hs.length>>1]||1;for(const E of evs){E.g+=lam*Hbar*(E.tau-E.t0);gn+=E.g*E.g}return Math.sqrt(gn/evs.length)};
+ stepA(true);build();let J=misfit();const J0=J;hist.push({j:1,g:grad(),sc:si});let flat=0,it=0,why='the chosen number of iterations was reached';fwiChart(cv,hist);
+ for(it=1;it<=per;it++){
+  if(opt.loud){stepA();build()}if(opt.tone){stepW();build()}
+  let gn=grad(),al=0;
+  /* onsets and decay rates move together along the damped Gauss-Newton direction, by the largest tried step that lowers the misfit */
+  {const Jc=misfit()+reg(),old=evs.map(E=>E.tau),oldr=notes.map(N=>N.r);for(al=1;al>.1;al/=2){
+    if(opt.timing)evs.forEach((E,i)=>{const d=Math.max(-.01,Math.min(.01,-al*E.g/(E.h+lam*Hbar+1e-3*Hbar)));E.tau=Math.max(E.t0-.08,Math.min(E.t0+.08,old[i]+d))});
+    if(opt.loud)notes.forEach((N,i)=>{if(N.hr>0)N.r=Math.max(.3,Math.min(40,oldr[i]*Math.exp(Math.max(-.5,Math.min(.5,-al*N.gr/(N.hr+1e-12)/oldr[i])))))});
+    build();if(misfit()+reg()<Jc)break}
+   if(al<=.1){al=0;evs.forEach((E,i)=>E.tau=old[i]);notes.forEach((N,i)=>N.r=oldr[i]);build()}}
+  const Jn=misfit();hist.push({j:Jn/J0,g:gn,al,sc:si});flat=(J-Jn)<1e-4*J0?flat+1:0;J=Jn;fwiChart(cv,hist);say(`Joint inversion, scale ${si+1} of ${opt.scales.length}: iteration ${it} of ${per}, misfit ${Math.round(100*Jn/J0)}%`);await pause();
+  if(flat>=3){why='the misfit stopped falling';break}}
+ fwiChart(cv,hist,si===opt.scales.length-1);grad();Object.assign(res,{J,J0,d2,why});(res.scales??=[]).push({ms:Math.round(1000*Lw),iters:Math.min(it,per),end:J/J0});
+ /* for each attack: its fitted onset, its loudness, how much of the sound around it the model explains, and the
+    uncertainty of its onset from the curvature of the misfit and the size of the residual */
+ for(const E of evs){let r2=0,dd=0,c=0;const hd=E.h;for(const N of E.ns){const ka=Math.max(0,Math.ceil(S.k(E.tau-Lw))),kb=Math.min(nt-1,Math.floor(S.k(E.tau+Lw)));for(let k=ka;k<=kb;k++)for(let j=0;j<N.np;j++){const x=k*nb+N.pb[j],r=M[x]-D[x];r2+=r*r;dd+=D[x]*D[x];c++}}
+  E.e.fw={tau:E.tau,A:Math.sqrt(E.ns.reduce((p,N)=>p+N.A*N.A,0)),r2:dd>0?1-r2/dd:0,sig:c&&hd>0?Math.sqrt(r2/c/hd):1,edge:Math.abs(E.tau-E.t0)>.079}}
+ }
+ const ul=add(out,'ul');for(const[i,s]of res.scales.entries())add(ul,'li',`Scale ${i+1}, with a ${s.ms} ms analysis window: the misfit fell from 100% to ${Math.round(100*s.end)}% in ${s.iters} iterations.`);
+ add(ul,'li',`It stopped because ${res.why}. The model explains ${Math.round(100*(1-2*res.J/res.d2))}% of the energy in the frequency bands of these notes.`);
+ const rs=notes.map(N=>N.r).sort((x,y)=>x-y);return{hist,scales:res.scales,iters:hist.length-res.scales.length,why:res.why,Td:[1/rs[rs.length>>1]]}}
 async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').textContent=t},out=$('cmpout'),pct=p=>Math.round(p*100)+'%';
  const add=(p,tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
  $('cmp').disabled=true;stop();out.replaceChildren();
@@ -485,7 +590,10 @@ async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').te
   /* fit each chosen part; the part that is shown, or else the first chosen, sets the sync */
   const chosen=[...$('partbtns').children].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>song.tracks[b.dataset.i]);if(!chosen.length)chosen.push(T);
   const lead=chosen.includes(T)?T:chosen[0];for(const tk of song.tracks)for(const n of tk.notes){delete n.dv;delete n.lv}invert.all=[];
-  for(const tk of chosen){invert.last=null;await invert(a,at,shift,{add,out,jump,say},tk,tk===lead,chosen.length>1);invert.all.push({name:tk.name,last:invert.last})}
+  const sts=[];for(const tk of chosen)sts.push(await invert(a,at,shift,{add,out,jump,say},tk,tk===lead,chosen.length>1));
+  const up=$('fwiup').value,opt={sus:.2,scales:[512,256],iters:+$('fwiit').value,lam:+$('fwilam').value,timing:up.includes('t'),loud:up.includes('l'),tone:up.includes('a')},live=sts.filter(st=>st.ev.length);
+  const fw=$('fwion').value==='1'&&live.length?await fwi(a,at,live,opt,{add,out,say}):null;invert.fwi=fw&&{hist:fw.hist,scales:fw.scales,iters:fw.iters,why:fw.why,Td:fw.Td};
+  for(const st of sts){invert.last=null;st.fin(fw&&st.ev.length>0?{}:null);invert.all.push({name:st.tk.name,last:invert.last})}
   say(pts.length>1?'Done. Press Play to hear the recording with the fretboard following it.':'Done.');
   compare.last={byShift,bars:bars.map(x=>x.v==null?null:+x.v.toFixed(2)),med,mad,cut,shift,tune:a.tune,ratio,t0,t1,bad:bad.map(x=>[x.b+1,+x.v.toFixed(2)]),pts:pts.length,at}
  }catch(e){say(e.message||'The comparison failed.')}

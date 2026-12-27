@@ -9,3 +9,4 @@
 *.wav
 tests/out/
 *.mid
+__pycache__/

@@ -165,6 +165,7 @@ The following table describes the report:
 | Agreement in each bar | A chart with one column for each bar. A taller column means better agreement. Bars that agree much less than the rest are red. To jump to a bar, select it in the chart. |
 | Bars to check by ear | Each red bar, with the notes that are in the tab but weak in the recording and the notes that are strong in the recording but missing from the tab. If the bar agrees better one or two semitones higher or lower, the report says so. |
 | Tempo by section | The tab's tempo and the recording's tempo in each section. |
+| Joint inversion | A chart of the misfit and of the size of the timing gradient at each iteration, for each of the two scales, with the misfit reached and the reason that the inversion stopped. |
 | How the part is played | The number of note attacks of the selected part that could be measured, and how closely the notes follow the player's own pulse. |
 | By place in the beat | The average timing and loudness of the notes on the beat and on each sixteenth after it. A late offbeat shows swing. |
 | By beat of the bar | The average timing and loudness of the notes on each beat. This shows a pushed downbeat or an accented backbeat. |
@@ -172,6 +173,21 @@ The following table describes the report:
 | Notes to check in the tab | Single notes where the recording fits a pitch one or two semitones away better than the tab's pitch, and the number of notes that couldn't be measured. |
 
 The last five parts come from a least-squares fit of each note attack to the recording. The fit starts from the alignment and moves each note's start time until the tab's note best explains the sound at that note's pitches. The moves are the report: a note's timing is its fitted start time relative to the player's pulse around it, and its loudness is the fitted size of the attack. In the beat grid, a tick above each note shows its timing, blue for early and orange for late.
+
+After the note-by-note fit, a joint inversion models all selected parts together. Each note is its harmonics, shaped by the tone of its pitch, with an attack and a decay in time. The model is compared with the recording's spectrogram, and each iteration updates the onset of every attack, the loudness and decay of every note, and the tone of every pitch to lower the squared misfit. Loudness and tone use multiplicative updates. Onsets and decay rates use a damped Gauss-Newton step with a line search. The inversion runs at two scales: first with a 46 millisecond analysis window, which separates notes that are close in pitch, and then with a 23 millisecond window, which times attacks more sharply.
+
+The report uses the joint inversion in two ways. The loudness of each note comes from it. The timing of a note is reported only when the note-by-note fit and the joint inversion agree on its onset within 8 milliseconds. A note on which they disagree is left out, because in tests such a note was usually disturbed by another note or instrument.
+
+To change the inversion, expand **Joint inversion settings**:
+
+| Setting | Description |
+| --- | --- |
+| Joint inversion | Turns the joint inversion on or off. When it's off, the report uses the note-by-note fit alone. |
+| Iterations, at most | The largest number of iterations, shared between the two scales. A scale stops early when the misfit stops falling. |
+| Hold timing near its start | The weight of the regularization that keeps each onset near the note-by-note result. |
+| Update | Which quantities the inversion updates: timing, loudness, and tone. |
+
+The inversion runs in the browser on the computer's processor. It doesn't use a graphics card.
 
 The fit measures each part that is selected under **Parts to measure note by note**, and the report has one section for each part. It works best on a recording of one instrument alone.
 
@@ -307,13 +323,19 @@ The following behavior is verified:
   - With four bars of the tab moved up a semitone, the report lists all four bars and states that each agrees better one semitone lower.
   - For a recording lowered by a semitone, the report states that the recording sounds one semitone lower.
   - The automatic sync stays within about 70 milliseconds.
-- The note-by-note fit is verified with `tests/run.mjs`, which uses recordings of a 215-note test piece rendered with known changes:
-  - For a clean guitar, the fit measures 180 to 186 of the 215 attacks, and the fitted start times vary by about 3 milliseconds within one pitch.
+- The note-by-note fit and the joint inversion are verified with `tests/run.mjs`, which uses recordings of a 215-note test piece rendered with known changes:
+  - In every test, the misfit falls at every iteration of both scales.
+  - For a clean guitar, 168 to 182 of the 215 attacks are confirmed, and the reported onsets vary by about 3 milliseconds within one pitch.
   - With every offbeat played 30 milliseconds late, the report states 30 milliseconds.
-  - With every downbeat played 30 milliseconds early and beats 2 and 4 played harder, the report states 27 milliseconds early for beat 1 and 4 to 5 dB louder for beats 2 and 4.
-  - With random timing of up to 40 milliseconds on every note, the fitted timing correlates 0.95 with the true timing. With an overdriven guitar it's 0.95, and with drums added it's 0.88.
-  - With two guitars an octave apart, one with late offbeats and one with early downbeats, the report has a section for each guitar and states 28 milliseconds for both. Single notes are less exact than with one guitar, with fitted start times that vary by about 9 milliseconds.
+  - With every downbeat played 30 milliseconds early and beats 2 and 4 played harder, the report states 27 milliseconds early for beat 1 and about 6 dB louder for beats 2 and 4.
+  - With random timing of up to 40 milliseconds on every note, the reported timing correlates 0.95 with the true timing. With an overdriven guitar it's 0.93, and with drums added it's 0.91.
+  - With two guitars an octave apart, one with late offbeats and one with early downbeats, the report has a section for each guitar and states 30 and 31 milliseconds. Onsets of the first guitar vary by about 3 milliseconds.
   - With three notes of the tab changed by one or two semitones, the report names all three and the pitch that was played, with no false reports.
+- The joint inversion was compared with the note-by-note fit alone on the same recordings:
+  - With two guitars, the variation of the first guitar's onsets falls from 9 to 3 milliseconds, and the worst note from 59 to 14 milliseconds off. About one note in four of the first guitar and half of the second are left out.
+  - With drums, the variation falls from 7.5 to 5.7 milliseconds.
+  - For a clean guitar alone, the results are the same within 1 millisecond.
+  - Used alone, without the agreement rule, the joint inversion's onsets were less exact than the note-by-note fit's for a clean guitar, by 1 to 4 milliseconds. That's why the report uses it as a check.
 - On an iPhone, the app opens a file and plays it.
 
 The app has the following limitations:
@@ -325,8 +347,10 @@ The app has the following limitations:
 - The first visit downloads about 16 MB.
 - The comparison isn't tested with a commercial recording. A full mix scores lower than the test recordings.
 - The comparison doesn't check fingering or bends.
-- The note-by-note fit is tested only with rendered recordings of one part, alone or with drums. It isn't tested with a recording of a person playing or with a full band.
-- The fit leaves out about one note in seven, mostly faint notes and notes that repeat the pitch before them.
+- The note-by-note fit and the joint inversion are tested only with rendered recordings of one or two parts, alone or with drums. It isn't tested with a recording of a person playing or with a full band.
+- The report leaves out about one note in six for a guitar alone, mostly faint notes and notes that repeat the pitch before them. It leaves out more when instruments play together.
+- The joint inversion models only the selected parts. Drums, vocals, and parts that aren't selected remain in the misfit, so the misfit doesn't approach zero on a full band.
+- The joint inversion models each note as a sudden attack with a smooth decay. It doesn't model bends, slides, vibrato, or palm muting.
 - When a drum hit lands with a note, the fit can take the drum's time for the note's time. In the test with drums, such notes are off by up to 30 milliseconds.
 - Each pitch of an instrument starts with its own short delay. The fit removes the average delay of each pitch, so it can't show that a player is always late on one particular pitch.
 - The comparison doesn't judge bars that have fewer than four notes, because long held notes give unreliable scores.
