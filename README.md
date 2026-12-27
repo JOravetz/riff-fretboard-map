@@ -187,7 +187,9 @@ To change the inversion, expand **Joint inversion settings**:
 | Hold timing near its start | The weight of the regularization that keeps each onset near the note-by-note result. |
 | Update | Which quantities the inversion updates: timing, loudness, and tone. |
 
-After a comparison, the **Hear** list has an **Inverted result** option. It plays the part that the **Part** list shows, as the inversion describes it: each note at its fitted time and loudness, at the recording's pitch, with the fitted tone and decay when the joint inversion ran. Each measured part has its own inverted result. If the part that is shown wasn't measured, the app says so and offers a button that measures it. Bends follow the tab, because bend depth isn't fitted. A note that couldn't be measured plays on the pulse at the typical loudness. The sound is a simple sum of harmonics, so it shows timing and dynamics and doesn't imitate a guitar. To compare by ear, switch **Hear** between **My recording** and **Inverted result**.
+After a comparison, the **Hear** list has an **Inverted result** option. It plays the part that the **Part** list shows, as the inversion describes it, on the same sampled instrument that the tab uses. alphaTab writes the part as MIDI with its bends, slides, hammer-ons, and other techniques. The app moves every event from tab time to recording time through the fitted onsets, gives every measured note its fitted loudness, and renders the result with the bundled sound bank. A note that couldn't be measured is placed on the pulse, moved by the average timing that the measured notes show at the same place in the beat.
+
+The sound is made the first time that you choose it for a part. Each measured part has its own inverted result. If the part that is shown wasn't measured, the app says so and offers a button that measures it. If the sampled sound can't be made, the app uses a plain tone and says so. To compare by ear, switch **Hear** between **My recording** and **Inverted result**.
 
 The inversion runs in the browser on the computer's processor. It doesn't use a graphics card.
 
@@ -333,7 +335,8 @@ The following behavior is verified:
   - With random timing of up to 40 milliseconds on every note, the reported timing correlates 0.95 with the true timing. With an overdriven guitar it's 0.93, and with drums added it's 0.91.
   - With two guitars an octave apart, one with late offbeats and one with early downbeats, the report has a section for each guitar and states 30 and 31 milliseconds. Onsets of the first guitar vary by about 3 milliseconds.
   - With three notes of the tab changed by one or two semitones, the report names all three and the pitch that was played, with no false reports.
-- The inverted result plays, and when it's compared with the tab as a recording, the report states offbeats 25 milliseconds late for the test with offbeats 30 milliseconds late. The difference comes from the notes that couldn't be measured, which play on the pulse.
+- The inverted result is made on sampled instruments and plays. Its first note starts within 5 milliseconds of the first note of the test recording. When it's compared with the tab as a recording, the report states offbeats 24 milliseconds late for the test with offbeats 30 milliseconds late.
+- The inverted result follows the tab's pitch. It doesn't follow a recording that is tuned sharp or flat, and it plays the tab's note where the report suggests another pitch.
 - The joint inversion was compared with the note-by-note fit alone on the same recordings:
   - With two guitars, the variation of the first guitar's onsets falls from 9 to 3 milliseconds, and the worst note from 59 to 14 milliseconds off. About one note in four of the first guitar and half of the second are left out.
   - With drums, the variation falls from 7.5 to 5.7 milliseconds.

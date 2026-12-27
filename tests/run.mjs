@@ -86,8 +86,11 @@ for (const name of names) {
   if (c.second) {
     const two = r.all[1], p2 = two?.last ? two.last.ev.map((e, i) => ({ e, t: c.second[i] })).filter(p => p.e.ok) : [];
     // each measured part has its own inverted result; a part that was not measured says so and can be measured from there
-    const inv = JSON.parse(await js("(()=>{const h=document.getElementById('hear'),t=document.getElementById('track');h.value='inv';h.onchange();const a=document.getElementById('audio').src;t.selectedIndex=1;t.onchange();const b=document.getElementById('audio').src;return JSON.stringify({n:riffDebug.rec.inv.size,differ:a!==b&&b===riffDebug.invUrl(),note:document.getElementById('invmsg').textContent})})()"));
-    check(name, 'inverted result for each part', inv.n === 2 && inv.differ && !inv.note, JSON.stringify(inv));
+    await js("(()=>{const h=document.getElementById('hear');h.value='inv';h.onchange()})()"); await until('!!riffDebug.invUrl()', 'the first inverted result');
+    const one = await js("document.getElementById('audio').src");
+    await js("(()=>{const t=document.getElementById('track');t.selectedIndex=1;t.onchange()})()"); await until('!!riffDebug.invUrl()', 'the second inverted result');
+    const inv = JSON.parse(await js("JSON.stringify({n:riffDebug.rec.inv.size,differ:document.getElementById('audio').src!=="+JSON.stringify(one)+"&&document.getElementById('audio').src===riffDebug.invUrl(),plain:[...riffDebug.rec.inv.values()].some(v=>v.plain),note:document.getElementById('invmsg').textContent})"));
+    check(name, 'inverted result for each part, on sampled instruments', inv.n === 2 && inv.differ && !inv.plain && /Ready/.test(inv.note), JSON.stringify(inv));
     check(name, 'both parts reported', r.all.length === 2 && /Guitar 2/.test(r.text), r.all.map(x => x.name).join(', '));
     if (p2.length) { const one = p2.filter(p => p.t.q % 4 === 0).map(p => p.e.dev), rest = p2.filter(p => p.t.q % 4 !== 0).map(p => p.e.dev), d = mean(one) - mean(rest);
       console.log(`    second guitar: attacks found ${two.last.ok} of ${two.last.n}`);
@@ -112,10 +115,12 @@ for (const name of names) {
     const note = await js("(()=>{riffDebug.rec.inv.clear();const h=document.getElementById('hear');h.querySelector('[value=inv]').disabled=false;h.value='inv';h.onchange();return document.getElementById('invmsg').textContent})()");
     check(name, 'missing inverted result is explained', /Measure Guitar now/.test(note), note);
     await js("document.querySelector('#invmsg button').click()"); await until("!document.getElementById('cmp').disabled&&!!riffDebug.invUrl()", 'measuring from the note');
-    check(name, 'measured from the note', await js("document.getElementById('hear').value==='inv'&&document.getElementById('audio').src===riffDebug.invUrl()&&!document.getElementById('invmsg').textContent"), 'ok');
+    check(name, 'measured from the note', await js("document.getElementById('hear').value==='inv'&&document.getElementById('audio').src===riffDebug.invUrl()&&/Ready/.test(document.getElementById('invmsg').textContent)"), 'ok');
   }
   if (name === 'swing') {
     // the inverted result: it must play, and when it is compared as a recording it must show the same planted timing
+    const tr0 = Date.now(); await js("(()=>{const h=document.getElementById('hear');h.value='inv';h.onchange()})()"); await until('!!riffDebug.invUrl()', 'the inverted result');
+    check(name, 'inverted result uses sampled instruments', await js('!riffDebug.rec.inv.get(0).plain'), `made in ${((Date.now() - tr0) / 1000).toFixed(1)} s`);
     const b64 = await js("riffDebug.invUrl()?fetch(riffDebug.invUrl()).then(r=>r.arrayBuffer()).then(b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)}):''");
     check(name, 'inverted result made', b64.length > 1000, `${Math.round(b64.length * 0.75 / 1024)} KB`);
     if (b64) {

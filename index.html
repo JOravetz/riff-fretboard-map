@@ -233,7 +233,7 @@ function grid(){const{g,w,h}=G,p=PX(),x0=w*.3,x=q=>x0+(q-pos)*p,q0=pos-x0/p-1,q1
 const AT=window.alphaTab,here=f=>new URL(f,document.baseURI).href;
 let api,score,anchor={q:0,w:0},sf=0,mb=0,shown=-1,pend=null,busy=false;
 /* the inverted result is kept for each measured part, and the part that is shown is the one that plays */
-const mode=()=>$('hear').value,invUrl=()=>rec.inv?.get(+$('track').value),isRec=()=>(mode()==='rec'||mode()==='inv'&&invUrl())&&rec.pts.length;
+const mode=()=>$('hear').value,invUrl=()=>rec.inv?.get(+$('track').value)?.url,isRec=()=>(mode()==='rec'||mode()==='inv'&&invUrl())&&rec.pts.length;
 /* a person's own recording, tied to the tab at matched points */
 const rec={pts:[],name:''},el=$('audio'),slope=(p,i)=>(p[i+1].s-p[i].s)/(p[i+1].t-p[i].t);
 const t2s=t=>{const p=rec.pts,i=p.findLastIndex(x=>x.t<=t);return i<0?p[0].s+(t-p[0].t):i===p.length-1?p[i].s+(t-p[i].t):p[i].s+(t-p[i].t)*slope(p,i)},
@@ -274,12 +274,18 @@ function makeApi(){api=new AT.AlphaTabApi($('at'),{core:{scriptFile:here('alphaT
 const showPts=()=>{$('pts').textContent=rec.auto&&rec.pts.length?`Lined up automatically at ${rec.pts.length} points. If the fretboard runs ahead of or behind the sound, use the two buttons.`:rec.pts.length?`Matched at ${rec.pts.map(p=>{const q=s2q(p.s);return`bar ${barAt(q)+1}, beat ${bt(q)}`}).join('; ')}. Add another match later in the song if it drifts.`:'No match yet.';$('hear').querySelector('[value=rec]').disabled=!rec.pts.length;$('hear').querySelector('[value=inv]').disabled=!rec.pts.length||!rec.inv?.size;for(const i of['early','late','clear'])$(i).disabled=!rec.pts.length},
 save=()=>db('readwrite',s=>s.put({pts:rec.pts,name:rec.name,blob:rec.blob,auto:!!rec.auto},'rec')).catch(()=>{}),
 /* the inverted result is a second sound on the recording's own time line, so the same sync serves both */
-dropInv=()=>{for(const u of rec.inv?.values()||[])URL.revokeObjectURL(u);rec.inv=new Map;if($('hear').value==='inv')$('hear').value='band';invNote()},
+dropInv=()=>{for(const v of rec.inv?.values()||[])if(v.url)URL.revokeObjectURL(v.url);rec.inv=new Map;if($('hear').value==='inv')$('hear').value='band';invNote()},
 srcFor=()=>{const u=mode()==='inv'&&invUrl()||rec.url;if(u&&el.src!==u)el.src=u},
 /* says so when the part that is shown has no inverted result yet, and offers to measure it */
-invNote=()=>{const box=$('invmsg');box.replaceChildren();if(mode()!=='inv'||invUrl()||!song)return;const name=$('track').selectedOptions[0]?.text||'this part',have=[...rec.inv.keys()].map(i=>song.tracks[i].name);
+invNote=()=>{const box=$('invmsg');box.replaceChildren();if(mode()!=='inv'||invUrl()||!song)return;const ti=+$('track').value,name=$('track').selectedOptions[0]?.text||'this part',have=[...rec.inv.keys()].map(i=>song.tracks[i].name);
+ if(rec.inv.has(ti))return prepInv(ti,name);
  box.append(`The inverted result ${have.length?'has '+have.join(' and ')+' so far, and not '+name:'has not been made for '+name}. `);const b=document.createElement('button');b.textContent=`Measure ${name} now`;b.className='on';
- b.onclick=async()=>{for(const x of $('partbtns').children)if(x.dataset.i===$('track').value){partsSet=true;markPart(x,true)}box.textContent=`Measuring ${name}. This takes a few seconds…`;await compare();if(invUrl()){$('hear').value='inv';$('hear').onchange()}else{$('hear').value='inv';invNote();box.prepend(`${name} could not be measured in this recording. `)}};box.append(b)},
+ b.onclick=async()=>{for(const x of $('partbtns').children)if(x.dataset.i===$('track').value){partsSet=true;markPart(x,true)}box.textContent=`Measuring ${name}. This takes a few seconds…`;await compare();$('hear').value='inv';$('hear').onchange();if(!rec.inv.has(ti))$('invmsg').prepend(`${name} could not be measured in this recording. `)};box.append(b)},
+/* the sound of a measured part is made the first time it is wanted, because it takes a while for a whole song */
+prepInv=async(ti,name)=>{const v=rec.inv.get(ti),box=$('invmsg'),shown=()=>mode()==='inv'&&+$('track').value===ti,say=p=>{if(shown())box.textContent=`Preparing the guitar sound for ${name}… ${p}%`};say(0);if(v.busy)return;v.busy=true;
+ let blob=null;try{blob=await renderSampled(v.st,rec.invCtx,say)}catch(e){v.err=String(e?.message||e);console.warn('sampled sound failed',e)}
+ if(!blob){blob=renderInverted(rec.invCtx.a,rec.invCtx.at,[v.st]);v.plain=true}v.busy=false;if(rec.inv.get(ti)!==v)return;if(blob)v.url=URL.createObjectURL(blob);else rec.inv.delete(ti);
+ if(shown()){srcFor();box.textContent=v.url?(v.plain?'The sampled guitar sound could not be made, so this uses a plain tone. ':'')+'Ready. Press Play.':`The inverted result could not be made for ${name}.`;label()}},
 setRec=(b,n,p,auto)=>{rec.blob=b;rec.name=n;rec.pts=p;rec.auto=!!auto;$('cmpout').replaceChildren();$('cmpmsg').textContent='';dropInv();rec.url=el.src=URL.createObjectURL(b);$('recbox').hidden=false;$('recname').textContent=n;showPts()};
 $('recf').onchange=e=>{const f=e.target.files[0];if(f){stop();setRec(f,f.name,[]);save()}e.target.value=''};
 $('match').onclick=()=>{const t=el.currentTime,x=q2s(pos);el.pause();if(rec.auto){rec.pts=[];rec.auto=false}const keep=rec.pts.filter(p=>Math.abs(p.s-x)>.05&&(p.s-x)*(p.t-t)>0),lost=rec.pts.some(p=>Math.abs(p.s-x)>.05&&!keep.includes(p));rec.pts=[...keep,{t,s:x}].sort((a,b)=>a.t-b.t);showPts();if(lost)$('pts').textContent+=' An earlier match contradicted this one, so it was removed.';save();$('hear').value='rec'};
@@ -544,7 +550,36 @@ async function fwi(a,at,parts,opt,ui){const{add,out,say}=ui,sr=a.sr,Tr=.06,evs=[
  const ul=add(out,'ul');for(const[i,s]of res.scales.entries())add(ul,'li',`Scale ${i+1}, with a ${s.ms} ms analysis window: the misfit fell from 100% to ${Math.round(100*s.end)}% in ${s.iters} iterations.`);
  add(ul,'li',`It stopped because ${res.why}. The model explains ${Math.round(100*(1-2*res.J/res.d2))}% of the energy in the frequency bands of these notes.`);
  const rs=notes.map(N=>N.r).sort((x,y)=>x-y);return{hist,scales:res.scales,iters:hist.length-res.scales.length,why:res.why,Td:[1/rs[rs.length>>1]]}}
-/* ---- the inverted result as sound ----
+/* ---- the inverted result on the tab's own sampled instrument ----
+   alphaTab writes the part as MIDI, with its bends, slides, hammer-ons and other techniques. Every event is then moved from
+   tab time to recording time through the fitted onsets of the part, and every measured note takes its fitted loudness.
+   alphaTab's exporter renders that MIDI with the bundled sound bank. */
+async function renderSampled(st,ctx,say){const AT=alphaTab,WA=AT.synth.AlphaSynthWebWorkerApi;
+ /* the exporter must run in the player's own worker, which already holds the sound bank. Given the bank again, it returned noise. */
+ const inst=[api?.player?.instance,api?.player,...Object.values(api||{}).map(v=>v?.instance)].find(v=>v instanceof WA);if(!inst||!score||!api.uiFacade?.createWorkerAudioExporter||!ready())return null;const midi=new AT.midi.MidiFile(),gen=new AT.midi.MidiFileGenerator(score,api.settings,new AT.midi.AlphaSynthMidiFileHandler(midi));
+ gen.applyTranspositionPitches=false;gen.generate();const ti=song.tracks.indexOf(st.tk),pi=score.tracks[ti].playbackInfo,chs=new Set([pi.primaryChannel,pi.secondaryChannel]);
+ /* a fitted onset is where the sound has risen, about 20 ms after the note starts in the test recordings, so notes start that much earlier */
+ const LAG=.02,an=[],ok=st.ev.filter(e=>e.ok);if(ok.length<2)return null;
+ /* a note that could not be measured is placed on the pulse of the measured notes, moved by the average timing that the
+    measured notes show at the same place in the beat, so that a swing or a push carries over to it */
+ const place=e=>{const m=song.M[barAt(e.q)],b=(e.q-m.q)*m.b/4;return Math.round((b-Math.floor(b+1e-6))*12)},pm=new Map();for(const e of ok){const k=place(e),v=pm.get(k)||[0,0];v[0]+=e.dev;v[1]++;pm.set(k,v)}
+ const lin=(pts,s,x,y)=>{let lo=0,hi=pts.length-1;if(s<=x(pts[0]))return y(pts[0]);if(s>=x(pts[hi]))return y(pts[hi]);while(hi-lo>1){const m=(lo+hi)>>1;x(pts[m])<=s?lo=m:hi=m}const p=pts[lo],q=pts[hi];return y(p)+(s-x(p))*(y(q)-y(p))/(x(q)-x(p)||1)};
+ for(const e of st.ev){let t;if(e.ok)t=e.fit.tau;else{const z=ok.at(-1),v=pm.get(place(e)),base=e.s<ok[0].s?ok[0].fit.tau-ok[0].dev+ctx.at(e.s)-ctx.at(ok[0].s):e.s>z.s?z.fit.tau-z.dev+ctx.at(e.s)-ctx.at(z.s):lin(ok,e.s,o=>o.s,o=>o.fit.tau-o.dev);t=base+(v&&v[1]>=4?v[0]/v[1]:0)}
+  t-=LAG;const l=an.at(-1);if(!l||(e.s>l.s+1e-4&&t>l.t+.005))an.push({s:e.s,t})}if(an.length<2)return null;
+ const warp=s=>{const z=an.at(-1);if(s<=an[0].s)return an[0].t+ctx.at(s)-ctx.at(an[0].s);if(s>=z.s)return z.t+ctx.at(s)-ctx.at(z.s);let lo=0,hi=an.length-1;while(hi-lo>1){const m=(lo+hi)>>1;an[m].s<=s?lo=m:hi=m}const p=an[lo],q=an[hi];return p.t+(s-p.s)*(q.t-p.t)/(q.s-p.s)};
+ const byS=new Map(st.ev.filter(e=>e.ok).map(e=>[Math.round(e.s*1000),e])),TY=AT.midi.MidiEventType,tick=.5/midi.division,out=new AT.midi.MidiFile(),list=[];out.format=midi.format;out.division=midi.division;
+ midi.events.forEach((ev,i)=>{if(!chs.has(ev.channel))return;const s=q2s(qOf(ev.tick)),t=Math.max(0,warp(s));
+  if(ev.type===TY.NoteOn){const e=byS.get(Math.round(s*1000));if(e)ev.noteVelocity=Math.max(1,Math.min(127,Math.round(ev.noteVelocity*10**(Math.max(-14,Math.min(9,e.lv))/40))))}list.push([Math.round(t/tick),i,ev])});
+ if(!list.length)return null;list.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);out.addEvent(new AT.midi.TempoChangeEvent(0,500000));for(const[t,,ev]of list){ev.tick=t;out.addEvent(ev)}
+ /* the synth returned noise at other rates than this one, with which the sound bank was loaded */
+ const sr=44100,opt=new AT.synth.AudioExportOptions();opt.sampleRate=sr;opt.masterVolume=1;opt.metronomeVolume=0;
+ const ex=api.uiFacade.createWorkerAudioExporter(inst),chunks=[];let n=0;const total=list.at(-1)[0]*tick+2;
+ try{await ex.initialize(opt,out,[],new Map());for(;;){const c=await ex.render(4000);if(!c?.samples?.length)break;chunks.push(c.samples);n+=c.samples.length;say(Math.min(99,Math.round(100*n/2/sr/total)));if(c.currentTime>=c.endTime)break}}finally{try{ex.destroy()}catch(e){}}
+ const len=n>>1;if(len<sr/2)return null;const y=new Float32Array(len);let k=0,pk=0;for(const c of chunks)for(let i=0;i+1<c.length;i+=2){const v=.5*(c[i]+c[i+1]);if(!Number.isFinite(v))return null;y[k++]=v;if(Math.abs(v)>pk)pk=Math.abs(v)}if(!(pk>0))return null;
+ return wavBlob(y,sr,.85/pk)}
+function wavBlob(y,sr,gain){const len=y.length,b=new ArrayBuffer(44+2*len),v=new DataView(b),str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+2*len,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,2*sr,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,2*len,true);
+ for(let i=0;i<len;i++)v.setInt16(44+2*i,Math.max(-32767,Math.min(32767,Math.round(32767*gain*y[i]))),true);return new Blob([b],{type:'audio/wav'})}
+/* ---- the inverted result as a plain tone, used when the sampled sound cannot be made ----
    Every note of the measured parts is played at its fitted onset and loudness, at the recording's pitch. After a joint
    inversion, the fitted tone of each pitch and the fitted decay of each note are used as well. A note that could not be
    measured is played on the pulse at the typical loudness, so the part stays complete. */
@@ -557,8 +592,7 @@ function renderInverted(a,at,sts){const sr=22050,len=Math.ceil(a.len*sr)+sr,y=ne
      if(n.b>0){let ph=0;for(let i=0;i<N;i++){const t=i/sr,u=Math.min(1,t/(.35*d));ph+=om*2**(n.b*u*u*(3-2*u)/12);y[i0+i]+=amp*E(t)*Math.sin(ph)}}
      else for(let i=0;i<N;i++){const v=c*s1-s2;s2=s1;s1=v;y[i0+i]+=amp*E(i/sr)*v}}}}}
  let pk=0;for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(y[i]));if(!count||!(pk>0))return null;
- const b=new ArrayBuffer(44+2*len),v=new DataView(b),str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+2*len,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,2*sr,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,2*len,true);
- for(let i=0;i<len;i++)v.setInt16(44+2*i,Math.round(32767*.8*y[i]/pk),true);return new Blob([b],{type:'audio/wav'})}
+ return wavBlob(y,sr,.8/pk)}
 async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').textContent=t},out=$('cmpout'),pct=p=>Math.round(p*100)+'%';
  const add=(p,tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
  $('cmp').disabled=true;stop();out.replaceChildren();
@@ -618,10 +652,10 @@ async function compare(){if(!song||!rec.blob)return;const say=t=>{$('cmpmsg').te
   const up=$('fwiup').value,opt={sus:.2,scales:[512,256],iters:+$('fwiit').value,lam:+$('fwilam').value,timing:up.includes('t'),loud:up.includes('l'),tone:up.includes('a')},live=sts.filter(st=>st.ev.length);
   const fw=$('fwion').value==='1'&&live.length?await fwi(a,at,live,opt,{add,out,say}):null;invert.fwi=fw&&{hist:fw.hist,scales:fw.scales,iters:fw.iters,why:fw.why,Td:fw.Td};
   for(const st of sts){invert.last=null;st.fin(fw&&st.ev.length>0?{}:null);invert.all.push({name:st.tk.name,last:invert.last})}
-  dropInv();for(const st of live){const wav=renderInverted(a,at,[st]);if(wav)rec.inv.set(song.tracks.indexOf(st.tk),URL.createObjectURL(wav))}showPts();srcFor();
+  dropInv();rec.invCtx={a,at};for(const st of live)rec.inv.set(song.tracks.indexOf(st.tk),{st});showPts();srcFor();
   if(rec.inv.size){const names=[...rec.inv.keys()].map(i=>song.tracks[i].name);add(out,'h3','Hear the result');
-   add(out,'p',`To hear ${names.join(' or ')} as the inversion describes it, set Hear to “Inverted result” and press Play. It plays the part that the Part list shows${names.length>1?', one part at a time':''}. Each note sounds at its fitted time and loudness${fw?', with the fitted tone and decay':''}, and bends follow the tab. Switch Hear between “My recording” and “Inverted result” to compare the two by ear.`);
-   const row=add(out,'div',null,'bar');add(row,'button','Hear the inverted result').onclick=()=>{if(!invUrl()){$('track').value=[...rec.inv.keys()][0];pick()}$('hear').value='inv';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})};add(row,'button','Hear my recording').onclick=()=>{$('hear').value='rec';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})}}
+   add(out,'p',`To hear ${names.join(' or ')} as the inversion describes it, set Hear to “Inverted result” and press Play. It plays the part that the Part list shows${names.length>1?', one part at a time':''}, on the same sampled instrument as the tab, with the tab's bends, slides and other techniques. Each note sounds at its fitted time and loudness. Switch Hear between “My recording” and “Inverted result” to compare the two by ear.`);
+   const row=add(out,'div',null,'bar');add(row,'button','Hear the inverted result').onclick=()=>{if(!rec.inv.has(+$('track').value)){$('track').value=[...rec.inv.keys()][0];pick()}$('hear').value='inv';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})};add(row,'button','Hear my recording').onclick=()=>{$('hear').value='rec';$('hear').onchange();window.scrollTo({top:0,behavior:'smooth'})}}
   say(pts.length>1?'Done. Press Play to hear the recording with the fretboard following it.':'Done.');
   compare.last={byShift,bars:bars.map(x=>x.v==null?null:+x.v.toFixed(2)),med,mad,cut,shift,tune:a.tune,ratio,t0,t1,bad:bad.map(x=>[x.b+1,+x.v.toFixed(2)]),pts:pts.length,at}
  }catch(e){say(e.message||'The comparison failed.')}
